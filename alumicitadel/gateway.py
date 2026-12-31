@@ -59,6 +59,8 @@ class TaskGateway:
         task = self._get_for_actor(principal, task_id)
         if principal.kind != "agent" or principal.id != task.recipient:
             self._deny(principal.id, "execution_denied")
+        if task.permission.startswith("skill."):
+            self._require(principal, task.permission)
         return principal, self._manager.transition(task_id, principal.id, "start")
 
     def transition(self, token, task_id, action):

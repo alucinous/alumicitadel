@@ -9,17 +9,20 @@ from .memory import Memory
 from .policy import Policy
 from .provisioning import Provisioner
 from .router import ModelRouter
+from .skills import SkillRegistry
 from .tasks import TaskManager
 from .task_store import TaskStore
 
 class SecureRuntime:
     """Host-only object. Expose only authenticated operations to clients."""
     def __init__(self, organization, database, grants, human_ids, *,
-                 models=None, assignments=None, budget=8192):
+                 models=None, assignments=None, budget=8192, skills=None):
         if grants is None:
             raise ValueError("Explicit grants required")
         if (models is None) != (assignments is None):
             raise ValueError("Models and assignments must be configured together")
+        if skills is not None and (models is None or not isinstance(skills, SkillRegistry)):
+            raise ValueError("Skills require managed execution and a trusted registry")
         if assignments is not None and any(agent not in organization.agents for agent in assignments):
             raise ValueError("Unknown agent assignment")
         humans = frozenset(human_ids)
@@ -36,4 +39,4 @@ class SecureRuntime:
         if models is not None:
             self.budget = BudgetLedger(database, budget)
             router = ModelRouter(models, assignments, budget, ledger=self.budget)
-            self.executor = Executor(manager, self.gateway, sessions, router)
+            self.executor = Executor(manager, self.gateway, sessions, router, skills=skills)

@@ -39,3 +39,11 @@ Keep SQLite files accessible only to the trusted host, back up before upgrading,
 ## Validation
 
 The offline demo and regression suite run on Python 3.11+. A real Ollama smoke test is optional, explicitly selected by the operator, and not part of CI.
+
+## Optional deterministic skills and evidence checking
+
+Skills are disabled by default. To opt in, pass `skills=builtin_skills()` (from `alumicitadel.skills`) when creating the managed runtime. A skill is selected by the approved task's permission, not by text returned from a model. Both ends of the delegation must have that exact organization permission, the worker must have `task.execute` and an explicit runtime grant for the skill, and the human must approve the task. Unregistered or disabled skills fail without falling back to inference.
+
+The initial built-ins are `skill.word_count` and `skill.verify_evidence`. The latter accepts JSON containing `sources` (1–8 objects of the form `{"id":"s1","text":"supplied source text"}`) and `evidence` (1–32 objects of the form `{"source_id":"s1","quote":"source text"}`). It checks literal presence in the provided source, reporting offsets in Python Unicode characters, and explicitly marks source authenticity and claim truth as unverified. Human review is always required; no external fetching or memory writing is performed. Deterministic skills do not consume model budget.
+
+A custom registry accepts only host-provided trusted Python callables. It does not discover packages, accept executable code from users, launch tools based on model output, or impose an OS sandbox on registered callables. Do not register arbitrary untrusted plugins.

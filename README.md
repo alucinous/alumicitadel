@@ -33,6 +33,7 @@ The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and
 | Budget | SQLite reservations and provider-reported usage when available; estimated otherwise |
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
+| Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
 | Process separation | Fixed mock worker with timeout, temporary working directory and reduced environment; **not an OS sandbox** |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
 
@@ -77,7 +78,7 @@ See [runtime operational notes](docs/runtime.md) before deploying. The example d
 
 - Validate real local inference, improve token budgeting and recover interrupted tasks safely.
 - Establish an enforced OS-level isolation boundary before introducing untrusted workers or plugins.
-- Add a bounded evidence verification and approved skills layer.
+- Expand the initial offline evidence matching and approved deterministic skills; add safe source retrieval only after an isolation and provenance design.
 - Add a local service API, n8n integration and an organizational editor UI.
 - Prepare an installable preview release with usage guides and contribution examples.
 

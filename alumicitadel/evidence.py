@@ -1,0 +1,49 @@
+"""Offline evidence matching against supplied source text, not fact checking."""
+import json
+import re
+
+_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+def verify_evidence(payload):
+    """Return a JSON report. A match proves only literal presence in supplied text."""
+    if not isinstance(payload, str) or not 1 <= len(payload) <= 16384:
+        raise ValueError("Invalid evidence payload")
+    try:
+        data = json.loads(payload)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("Invalid JSON") from exc
+    if not isinstance(data, dict) or set(data) != {"sources","evidence"}:
+        raise ValueError("Expected sources and evidence")
+    sources, evidence = data["sources"], data["evidence"]
+    if not isinstance(sources,list) or not 1 <= len(sources) <= 8:
+        raise ValueError("Expected 1 to 8 sources")
+    if not isinstance(evidence,list) or not 1 <= len(evidence) <= 32:
+        raise ValueError("Expected 1 to 32 evidence items")
+    index = {}
+    for source in sources:
+        if not isinstance(source,dict) or set(source) != {"id","text"}:
+            raise ValueError("Invalid source")
+        sid, content = source["id"], source["text"]
+        if not isinstance(sid,str) or not _ID.fullmatch(sid) or sid in index:
+            raise ValueError("Invalid or duplicate source ID")
+        if not isinstance(content,str) or not content.strip() or len(content)>12000:
+            raise ValueError("Invalid source text")
+        index[sid] = content
+    if sum(map(len,index.values())) > 12000:
+        raise ValueError("Source text limit exceeded")
+    results = []
+    for item in evidence:
+        if not isinstance(item,dict) or set(item) != {"source_id","quote"}:
+            raise ValueError("Invalid evidence item")
+        sid, quote = item["source_id"], item["quote"]
+        if not isinstance(sid,str) or not _ID.fullmatch(sid):
+            raise ValueError("Invalid source reference")
+        if not isinstance(quote,str) or not quote.strip() or len(quote)>1000:
+            raise ValueError("Invalid quote")
+        offset = index[sid].find(quote) if sid in index else -1
+        results.append({"source_id":sid,"matched":offset>=0,
+                        "offset":offset if offset>=0 else None,
+                        "reason":"literal_match" if offset>=0 else ("quote_not_found" if sid in index else "unknown_source")})
+    return json.dumps({"all_matched":all(row["matched"] for row in results),
+                       "requires_human_review":True,"source_authenticity_verified":False,
+                       "claims_verified":False,"results":results},ensure_ascii=False)
