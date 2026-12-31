@@ -2,6 +2,7 @@ import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from alumicitadel import Agent, Organization
@@ -175,7 +176,7 @@ class IntegratedRuntimeTests(unittest.TestCase):
             r.mail.acknowledge(worker,message)
 
     def test_legacy_mail_migration(self):
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("CREATE TABLE mail (id INTEGER PRIMARY KEY,sender TEXT,recipient TEXT,body TEXT)")
             db.execute("INSERT INTO mail VALUES (9,'lead','worker','legacy')")
         r = self.runtime()
