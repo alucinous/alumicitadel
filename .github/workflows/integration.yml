@@ -34,9 +34,11 @@ jobs:
           python-version: "3.12"
       - run: chromedriver --version
       - run: python -m tools.dashboard_browser_smoke
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: experimental-dashboard-smoke
           path: |
             browser-smoke.png
             editor-smoke.png
+            mobile-smoke.png

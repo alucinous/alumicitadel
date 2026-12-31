@@ -107,7 +107,13 @@ def main():
                     out=Path("browser-smoke.png")
                     out.write_bytes(base64.b64decode(request(prefix+"/screenshot")))
                     request(prefix+"/window/rect",{"width":390,"height":844})
-                    check("document.documentElement.scrollWidth<=window.innerWidth")
+                    Path("mobile-smoke.png").write_bytes(base64.b64decode(request(prefix+"/screenshot")))
+                    try:
+                        check("document.documentElement.scrollWidth<=window.innerWidth")
+                    except RuntimeError:
+                        offenders=js("return [...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,width:Math.round(e.getBoundingClientRect().width)}))")
+                        print("Overflow diagnostics:",json.dumps(offenders))
+                        raise
                     print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing and monitor history passed.")
                 finally:
                     server.shutdown()

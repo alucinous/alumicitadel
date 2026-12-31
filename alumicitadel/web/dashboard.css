@@ -5,3 +5,15 @@
 #resourceMetrics{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}.eventlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.eventgroup{max-height:340px;overflow:auto}.eventgroup h4{margin:12px 0 6px}.eventrow{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:13px}.eventrow small,.eventrow span{color:var(--muted)}@media(max-width:650px){#resourceMetrics{grid-template-columns:1fr 1fr}.eventlist{grid-template-columns:1fr}}
 
 #resourceMetrics strong{font-size:24px;overflow-wrap:anywhere}
+/* Constrain content rather than hiding overflow at narrow widths. */
+main,.sectionhead>*,.metrics>*,.taskgrid>*,.formgrid>*,.eventlist>*,.orgrow>*,.taskrow>*{min-width:0}
+main{overflow-wrap:anywhere}
+.taskrow{grid-template-columns:minmax(0,1fr) auto}
+.sidebar nav{flex-wrap:wrap}
+@media(max-width:650px){
+  .sidebar nav{gap:4px}.sidebar nav a{font-size:12px;padding:6px 8px}
+  .sectionhead{flex-wrap:wrap;align-items:flex-start}.filter{white-space:normal}
+  .metrics article{padding:12px}.metrics span{overflow-wrap:anywhere}
+  .editorgrid,.taskgrid,.bottomgrid,.formgrid,.eventlist{grid-template-columns:minmax(0,1fr)}
+  .actions button{max-width:100%;white-space:normal}
+}

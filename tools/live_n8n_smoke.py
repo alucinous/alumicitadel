@@ -5,6 +5,11 @@ short-lived role tokens enter a temporary bind mount. No workflow activation.
 """
 import json
 import os
+import secrets
+import socket
+import time
+import urllib.request
+from uuid import uuid4
 from pathlib import Path
 import subprocess
 import tempfile
@@ -32,11 +37,16 @@ def main():
                           "type":"httpHeaderAuth","data":{"name":"Authorization","value":"Bearer "+token}})
         (exchange/"credentials.json").write_text(json.dumps(creds))
         (exchange/"credentials.json").chmod(0o600)
+        # Fresh instance encryption settings are generated specifically for this
+        # disposable run and never passed on a command line or committed.
+        envfile=exchange/"instance.env"
+        envfile.write_text("N8N_ENCRYPTION_KEY="+secrets.token_hex(32)+"\n")
+        envfile.chmod(0o600)
         with create_server(r) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
             try:
-                base=["docker","run","--rm","--network","host","--user",f"{os.getuid()}:{os.getgid()}",
+                base=["docker","run","--rm","--network","host","--user",f"{os.getuid()}:{os.getgid()}","--env-file",str(envfile),
                       "--volume",f"{exchange}:/work","--env","HOME=/work",
                       "--env","N8N_USER_FOLDER=/work/state","--env","N8N_DIAGNOSTICS_ENABLED=false",
                       "--env","N8N_VERSION_NOTIFICATIONS_ENABLED=false","--env","N8N_TEMPLATES_ENABLED=false",
@@ -59,6 +69,30 @@ def main():
                     name=filename
                     (exchange/name).write_text(json.dumps(data))
                     cli("import:workflow","--input=/work/"+name)
+                # Recent n8n versions initialize data-encryption keys on server
+                # startup, not on the first CLI credential import.
+                with socket.socket() as sock:
+                    sock.bind(("127.0.0.1",0))
+                    init_port=sock.getsockname()[1]
+                name="citadel-n8n-init-"+uuid4().hex
+                boot=base[:-3]+["-d","--name",name,"--env","N8N_LISTEN_ADDRESS=127.0.0.1",
+                                  "--env",f"N8N_PORT={init_port}","--entrypoint","n8n",IMAGE,"start"]
+                # base[-3:] is --entrypoint, n8n, IMAGE
+                started=subprocess.run(boot,capture_output=True,text=True,timeout=45)
+                if started.returncode:
+                    raise RuntimeError("Unable to initialize n8n instance")
+                try:
+                    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                    deadline=time.monotonic()+90
+                    while time.monotonic()<deadline:
+                        try:
+                            with opener.open(f"http://127.0.0.1:{init_port}/healthz",timeout=2) as response:
+                                if response.status==200:break
+                        except OSError:pass
+                        time.sleep(1)
+                    else:raise RuntimeError("n8n instance initialization timed out")
+                finally:
+                    subprocess.run(["docker","stop","-t","10",name],capture_output=True,timeout=25)
                 cli("import:credentials","--input=/work/credentials.json")
                 (exchange/"credentials.json").unlink()
                 workflow("submit-task.json","lead","citadelSubmit001")

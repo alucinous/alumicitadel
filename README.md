@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Development preview — not production-ready.** Python 3.11+; no third-party runtime dependencies.
+**0.1.0a1 alpha candidate (unreleased) — not production-ready.** Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 

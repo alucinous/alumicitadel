@@ -1,13 +1,22 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "alumicitadel"
-version = "0.1.0.dev0"
-description = "Local-first organizational orchestration primitives"
+version = "0.1.0a1"
+description = "Local-first supervised multi-agent organizational orchestration"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.12", "Operating System :: OS Independent"]
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/alucinous/alumicitadel"
+Repository = "https://github.com/alucinous/alumicitadel"
+Issues = "https://github.com/alucinous/alumicitadel/issues"
 
 [tool.setuptools.packages.find]
 include = ["alumicitadel*"]
