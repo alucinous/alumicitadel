@@ -26,5 +26,8 @@ class SkillRegistry:
             raise ValueError("Invalid skill output")
         return result
 
-def builtin_skills():
-    return SkillRegistry({"skill.word_count":word_count, "skill.verify_evidence":verify_evidence})
+def builtin_skills(fetcher=None):
+    skills={"skill.word_count":word_count,"skill.verify_evidence":verify_evidence}
+    if fetcher is not None:
+        skills["skill.fetch_source"]=fetcher.capture
+    return SkillRegistry(skills)

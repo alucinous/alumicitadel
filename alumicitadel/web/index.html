@@ -10,7 +10,7 @@
 <body>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav aria-label="Dashboard sections"><a class="active" href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a></nav>
+  <nav aria-label="Dashboard sections"><a class="active" href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main>
@@ -40,6 +40,24 @@
     <section id="organization" class="panel"><h3>Organization</h3><div id="orgList" class="orglist"></div></section>
     <section id="budget" class="panel"><h3>Model usage</h3><div id="budgetContent">Reviewer access required.</div></section>
   </div>
+  <section id="monitorPanel" class="panel editorpanel" hidden>
+    <div class="sectionhead"><div><h3>Resource monitoring</h3><p>Sampled on refresh · host process only, excluding the model server.</p></div></div>
+    <div id="resourceMetrics" class="metrics"></div>
+    <h3>Operational history</h3><p>Most recent task and security events; old task timestamps may be unavailable.</p>
+    <div id="eventList" class="eventlist"></div>
+  </section>
+  <section id="draftPanel" class="panel editorpanel" hidden>
+    <div class="sectionhead"><div><h3>Organization draft</h3><p>Drafts do not modify the active organization or session permissions.</p></div><span id="draftRevision" class="pill"></span></div>
+    <div class="taskgrid editorgrid">
+      <div><div id="draftList" class="orglist"></div><button id="draftNew" class="secondary" type="button">Add agent</button></div>
+      <form id="draftAgentForm"><h3 id="draftFormTitle">New agent</h3><div class="formgrid"><label>Agent ID<input id="draftId" required maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>Role<input id="draftRole" required maxlength="128"></label></div>
+        <label>Reports to<select id="draftManager"></select></label><label>Permissions (comma separated)<input id="draftPermissions" maxlength="4096" placeholder="research, message, memory.read"></label>
+        <div class="actions"><button type="submit">Apply to draft</button><button type="button" id="draftRemove" class="danger" hidden>Remove agent</button></div>
+      </form>
+    </div>
+    <div class="actions"><button id="draftSave" type="button">Save validated draft</button><button id="draftReload" type="button" class="secondary">Reload saved draft</button><button id="draftExport" type="button" class="secondary">Export JSON</button></div>
+    <p>To activate an exported configuration, start a new dedicated database with <code>--organization</code>.</p>
+  </section>
 </div>
 <footer>AlumiCitadel · Experimental runtime · Do not expose this service publicly.</footer>
 </main>

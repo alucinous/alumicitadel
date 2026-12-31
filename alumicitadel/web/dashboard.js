@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let token = "", session = null, rows = [], agents = [], selected = null, busy = false;
+let draft=null, draftAgent=null, draftDirty=false;
 function notice(text, error=false) { $("status").textContent=text; $("status").classList.toggle("error",error); }
 function element(tag,text,cls) {const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
 async function api(path,body={}) {
@@ -11,7 +12,9 @@ async function api(path,body={}) {
 }
 const allowed = op => session?.operations.includes(op);
 function reset() {
-  token="";session=null;rows=[];agents=[];selected=null;
+  token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;
+  $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
+  $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
   $("workspace").hidden=true;$("login").hidden=false;$("logout").hidden=true;
   $("identity").textContent="Disconnected";$("token").value="";$("description").value="";
   $("permission").value="research";$("filter").value="";
@@ -29,7 +32,9 @@ $("loginForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async(
   try{session=await api("/session");}catch(e){token="";$("token").value="";throw e;}
   $("token").value="";$("login").hidden=true;$("workspace").hidden=false;$("logout").hidden=false;
   $("identity").textContent=session.id+" · "+session.kind;
-  await refresh();notice("Connected.");
+  await refresh();
+  if(allowed("org.edit")){await loadDraft();$("draftPanel").hidden=false;$("editorNav").hidden=false;}
+  notice("Connected.");
 });});
 $("logout").addEventListener("click",reset);
 $("refresh").addEventListener("click",()=>exclusive(refresh));
@@ -69,6 +74,7 @@ async function refresh(){
     const b=await api("/budget/status");usage.append(element("div",String(b.remaining),"budget-number"),element("p","Estimated token budget remaining"));
     for(const r of b.usage)usage.append(element("div",r[0]+" · "+r[1]+" — "+r[2]+" requests, "+r[3]+" charged ("+r[4]+" reported)","usage-row"));
   }else usage.textContent="Reviewer access required.";
+  await refreshMonitor();
   if(selected&&rows.some(t=>t.id===selected)){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
 }
 async function showTask(id){
@@ -92,3 +98,79 @@ $("submitForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async
   const t=await api("/tasks/submit",{recipient:$("recipient").value,permission:$("permission").value,description:$("description").value});
   $("description").value="";selected=t.id;await refresh();notice("Task submitted for independent approval.");
 });});
+
+async function loadDraft(){
+  draft=await api("/organization/draft");draftDirty=false;draftAgent=null;renderDraft();selectDraft(null);
+}
+function renderDraft(){
+  const list=$("draftList");list.replaceChildren();
+  $("draftRevision").textContent="Revision "+draft.revision+(draftDirty?" · unsaved":"");
+  for(const a of draft.organization.agents){
+    const row=element("button",undefined,"taskrow"+(draftAgent===a.id?" selected":""));
+    const info=element("div",a.role);info.append(element("small",a.id+(a.manager?" → "+a.manager:" · root")));
+    row.append(info,element("small",String(a.permissions.length)+" permissions"));
+    row.addEventListener("click",()=>selectDraft(a.id));list.append(row);
+  }
+}
+function selectDraft(id){
+  draftAgent=id;
+  const a=draft.organization.agents.find(x=>x.id===id);
+  $("draftFormTitle").textContent=a?"Edit "+a.id:"New agent";
+  $("draftId").value=a?.id||"";$("draftId").readOnly=Boolean(a);
+  $("draftRole").value=a?.role||"";$("draftPermissions").value=a?.permissions.join(", ")||"research";
+  const managers=$("draftManager");managers.replaceChildren();
+  const root=element("option","None (root)");root.value="";managers.append(root);
+  for(const x of draft.organization.agents.filter(x=>x.id!==id)){const opt=element("option",x.role+" ("+x.id+")");opt.value=x.id;managers.append(opt);}
+  managers.value=a?.manager||(!a?draft.organization.agents.find(x=>x.manager===null)?.id||"":"");
+  $("draftRemove").hidden=!a;renderDraft();
+}
+$("draftNew").addEventListener("click",()=>selectDraft(null));
+$("draftAgentForm").addEventListener("submit",e=>{
+  e.preventDefault();if(!draft)return;
+  const id=$("draftId").value.trim(), role=$("draftRole").value.trim();
+  if(!id||!role||id==="reviewer"||(!draftAgent&&draft.organization.agents.some(a=>a.id===id))){notice("Invalid or duplicate agent ID.",true);return;}
+  const next={id,role,manager:$("draftManager").value||null,permissions:[...new Set($("draftPermissions").value.split(",").map(x=>x.trim()).filter(Boolean))]};
+  if(draftAgent)draft.organization.agents=draft.organization.agents.map(a=>a.id===draftAgent?next:a);else draft.organization.agents.push(next);
+  draftDirty=true;selectDraft(id);notice("Local draft changed. Save to validate the hierarchy.");
+});
+$("draftRemove").addEventListener("click",()=>{
+  const a=draft?.organization.agents.find(x=>x.id===draftAgent);
+  if(!a||a.manager===null||draft.organization.agents.some(x=>x.manager===a.id)){notice("A root or manager with direct reports cannot be removed.",true);return;}
+  draft.organization.agents=draft.organization.agents.filter(x=>x.id!==a.id);draftDirty=true;selectDraft(null);
+});
+$("draftSave").addEventListener("click",()=>exclusive(async()=>{
+  if(!draft)return;
+  draft=await api("/organization/draft/save",{revision:draft.revision,organization:draft.organization});draftDirty=false;
+  renderDraft();notice("Validated draft saved. Active organization unchanged.");
+}));
+$("draftReload").addEventListener("click",()=>{if(draftDirty&&!window.confirm("Discard unsaved local draft changes?"))return;exclusive(loadDraft);});
+$("draftExport").addEventListener("click",()=>{
+  if(!draft||draftDirty){notice("Save and validate the draft before exporting.",true);return;}
+  const blob=new Blob([JSON.stringify(draft.organization,null,2)+"\n"],{type:"application/json"});
+  const url=URL.createObjectURL(blob), a=document.createElement("a");a.href=url;a.download="organization-draft.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+
+function mib(value){return value===null||value===undefined?"Unavailable":(value/1048576).toFixed(1)+" MiB";}
+async function refreshMonitor(){
+  const enabled=allowed("monitor.read")||allowed("history.read");
+  $("monitorPanel").hidden=!enabled;$("monitorNav").hidden=!enabled;
+  if(!enabled)return;
+  const metrics=$("resourceMetrics");metrics.replaceChildren();
+  if(allowed("monitor.read")){
+    const v=await api("/monitor/status");
+    const cards=[["Host peak memory",mib(v.host_process_peak_rss_bytes)],["Host CPU time",v.host_process_cpu_seconds_since_start+" s"],
+      ["Database size",mib(v.database_bytes)],["Volume free",mib(v.volume_free_bytes)],
+      ["Pending messages",String(v.mail_pending)],["Memory records",String(v.memory_records)]];
+    for(const [label,value] of cards){const card=element("article");card.append(element("span",label),element("strong",value));metrics.append(card);}
+  }
+  const list=$("eventList");list.replaceChildren();
+  if(allowed("history.read")){
+    const events=await api("/history/list");
+    for(const [label,records] of [["Task events",events.tasks],["Security events",events.security]]){
+      const group=element("section",undefined,"eventgroup");group.append(element("h4",label));
+      if(!records.length)group.append(element("p","No events"));
+      for(const e of records){const row=element("div",undefined,"eventrow");row.append(element("strong",e.action),element("span",e.actor+" · "+(e.task_id||"").slice(0,12)),element("small",e.created_utc||"Legacy timestamp unavailable"));group.append(row);}
+      list.append(group);
+    }
+  }
+}

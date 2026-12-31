@@ -234,3 +234,5 @@ __marimo__/
 *.db-shm
 *.leases/
 browser-smoke.png
+
+editor-smoke.png

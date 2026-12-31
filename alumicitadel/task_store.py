@@ -2,6 +2,7 @@
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict
+from datetime import datetime, timezone
 import json
 from .tasks import Task
 
@@ -11,8 +12,11 @@ class TaskStore:
         if self.path == ":memory:":
             raise ValueError("Persistent path required")
         with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
             db.execute("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, body TEXT NOT NULL, revision INTEGER NOT NULL)")
-            db.execute("CREATE TABLE IF NOT EXISTS task_events (seq INTEGER PRIMARY KEY, task_id TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS task_events (seq INTEGER PRIMARY KEY, task_id TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, created_utc TEXT)")
+            if "created_utc" not in {row[1] for row in db.execute("PRAGMA table_info(task_events)")}:
+                db.execute("ALTER TABLE task_events ADD COLUMN created_utc TEXT")
 
     def save(self, task, event, expected_revision=None):
         if event.task_id != task.id:
@@ -28,8 +32,8 @@ class TaskStore:
                                     (body, revision, task.id, expected_revision))
                 if cursor.rowcount != 1:
                     raise RuntimeError("Task revision conflict")
-            db.execute("INSERT INTO task_events(task_id, actor, action) VALUES (?, ?, ?)",
-                       (event.task_id, event.actor, event.action))
+            db.execute("INSERT INTO task_events(task_id, actor, action, created_utc) VALUES (?, ?, ?, ?)",
+                       (event.task_id, event.actor, event.action, datetime.now(timezone.utc).isoformat()))
         return revision
 
     def load(self, task_id):
@@ -55,10 +59,17 @@ class TaskStore:
 
     def append_event(self, event):
         with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute("INSERT INTO task_events(task_id, actor, action) VALUES (?, ?, ?)",
-                       (event.task_id, event.actor, event.action))
+            db.execute("INSERT INTO task_events(task_id, actor, action, created_utc) VALUES (?, ?, ?, ?)",
+                       (event.task_id, event.actor, event.action, datetime.now(timezone.utc).isoformat()))
 
     def read_events(self, task_id):
         with closing(sqlite3.connect(self.path)) as db:
             return db.execute("SELECT actor, action FROM task_events WHERE task_id=? ORDER BY seq", (task_id,)).fetchall()
 
+
+    def history(self,limit=100):
+        if type(limit) is not int or not 1<=limit<=100:
+            raise ValueError("Limit must be 1..100")
+        with closing(sqlite3.connect(self.path)) as db:
+            rows=db.execute("SELECT seq,task_id,actor,action,created_utc FROM task_events ORDER BY seq DESC LIMIT ?",(limit,)).fetchall()
+        return [dict(zip(("seq","task_id","actor","action","created_utc"),row)) for row in rows]

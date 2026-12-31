@@ -31,7 +31,7 @@ Start the sample host from a private interactive terminal, using a dedicated loc
 python -m alumicitadel.host --db citadel-demo.sqlite3
 ```
 
-Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization and reviewer-only model budget. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
+Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, and operational history. Independent reviewers can add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. Use a new dedicated database to activate a configuration: `python -m alumicitadel.host --db custom.sqlite3 --organization organization-draft.json`. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
 Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. Live n8n import/run and real Ollama inference remain separate environment checks. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53040809364) passed; Windows Docker validation remains pending.
 
@@ -48,7 +48,8 @@ Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the 
 | Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
 | Process separation | Fixed mock subprocess; optional restricted Docker mock worker (actual Linux CI run passed) |
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
-| Dashboard | Experimental local web panel for scoped tasks, organization, review, execution and budget |
+| Dashboard | Scoped task operations, validated organization draft editor, resource metrics and operational history |
+| Research | Explicit host allowlist for supervised HTTPS source capture with fingerprints; disabled by default |
 | n8n | Three inactive manual workflow examples with separate credentials; live import pending |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
 
@@ -93,7 +94,7 @@ See [runtime operational notes](docs/runtime.md) before deploying and the [relea
 
 - Validate real local inference, improve token budgeting and extend supervised recovery.
 - Extend Docker validation to Windows and design production isolation before introducing untrusted workers or plugins.
-- Expand the initial offline evidence matching and approved deterministic skills; add safe source retrieval only after an isolation and provenance design.
+- Validate and expand the opt-in research capture, improve provenance and evidence review.
 - Expand browser coverage and validate n8n in a live instance; extend the dashboard into a configurable organizational editor.
 - Prepare an installable preview release with usage guides and contribution examples.
 

@@ -17,6 +17,9 @@ def load_organization(path):
     if len(raw) > 262144:
         raise ValueError("Configuration too large")
     data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    return parse_organization(data)
+
+def parse_organization(data):
     if not isinstance(data, dict) or set(data) != {"agents"}:
         raise ValueError("Expected agents object")
     agents = data["agents"]
@@ -31,9 +34,13 @@ def load_organization(path):
             raise ValueError("Invalid permissions")
     return Organization.from_dict(data)
 
-def export_organization(org, path):
-    data = {"agents": [{"id": a.id, "role": a.role, "manager": a.manager,
+def organization_data(org):
+    return {"agents": [{"id": a.id, "role": a.role, "manager": a.manager,
                         "permissions": sorted(a.permissions)} for a in org.agents.values()]}
+
+def export_organization(org, path):
+    data = organization_data(org)
     with Path(path).open("x", encoding="utf-8") as stream:
         json.dump(data, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
+

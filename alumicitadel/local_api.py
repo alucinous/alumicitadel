@@ -27,7 +27,11 @@ def create_server(runtime, port=0):
         raise ValueError("Invalid port")
     operations = {
         "/session": ({},lambda t,d: runtime.gateway.describe_session(t)),
+        "/organization/draft": ({},lambda t,d: runtime.read_draft(t)),
+        "/organization/draft/save": ({"revision":_integer,"organization":lambda x:isinstance(x,dict)},lambda t,d: runtime.save_draft(t,**d)),
         "/organization/list": ({},lambda t,d: runtime.gateway.organization_summary(t)),
+        "/monitor/status": ({},lambda t,d: runtime.monitor_status(t)),
+        "/history/list": ({},lambda t,d: runtime.operational_history(t)),
         "/budget/status": ({},lambda t,d: runtime.budget_status(t)),
         "/tasks/submit": ({"recipient":_string,"permission":_string,"description":_string},
                           lambda t,d: asdict(runtime.gateway.submit(t,**d))),

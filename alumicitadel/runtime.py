@@ -3,10 +3,12 @@ from .auth import Sessions
 from .audit import AuditStore
 from .budget import BudgetLedger
 from .durable_mail import DurableMailbox
+from .drafts import OrganizationDrafts
 from .execution import Executor
 from .gateway import TaskGateway
 from .leases import ExecutionLeases
 from .memory import Memory
+from .monitor import ResourceMonitor
 from .policy import Policy
 from .provisioning import Provisioner
 from .router import ModelRouter
@@ -17,7 +19,7 @@ from .task_store import TaskStore
 class SecureRuntime:
     """Host-only object. Expose only authenticated operations to clients."""
     def __init__(self, organization, database, grants, human_ids, *,
-                 models=None, assignments=None, budget=8192, skills=None):
+                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False):
         if grants is None:
             raise ValueError("Explicit grants required")
         if (models is None) != (assignments is None):
@@ -30,11 +32,15 @@ class SecureRuntime:
         sessions = Sessions()
         policy = Policy(grants)
         self.provisioner = Provisioner(organization, sessions, humans)
-        manager = TaskManager(organization, task_store=TaskStore(database))
-        self.gateway = TaskGateway(manager, sessions, humans, security_audit=AuditStore(database),
+        self._task_store=TaskStore(database)
+        self._audit=AuditStore(database)
+        manager = TaskManager(organization, task_store=self._task_store)
+        self.gateway = TaskGateway(manager, sessions, humans, security_audit=self._audit,
                                    policy=policy, managed_execution=models is not None)
         self.mail = DurableMailbox(database, organization, sessions, policy=policy)
         self.memory = Memory(database, sessions, humans, organization, policy=policy)
+        self._monitor=ResourceMonitor(database)
+        self.drafts = OrganizationDrafts(database,organization) if draft_editor else None
         self.executor = None
         self.budget = None
         if models is not None:
@@ -48,3 +54,32 @@ class SecureRuntime:
         if principal.kind != "human" or principal.id not in self.gateway._approvers or self.budget is None:
             self.gateway._deny(principal.id, "budget_read_denied")
         return {"remaining":self.budget.remaining,"usage":self.budget.summary()}
+
+    def _human_operation(self, token, operation):
+        principal = self.gateway._authenticate(token)
+        self.gateway._require(principal, operation)
+        if principal.kind != "human" or principal.id not in self.gateway._approvers:
+            self.gateway._deny(principal.id,"human_operation_denied")
+        return principal
+
+    def read_draft(self, token):
+        self._human_operation(token,"org.edit")
+        if self.drafts is None:
+            raise RuntimeError("Draft editor disabled")
+        return self.drafts.read()
+
+    def save_draft(self, token, revision, organization):
+        principal=self._human_operation(token,"org.edit")
+        if self.drafts is None:
+            raise RuntimeError("Draft editor disabled")
+        return self.drafts.save(revision,organization,principal.id)
+
+    def monitor_status(self, token):
+        self._human_operation(token,"monitor.read")
+        return self._monitor.snapshot()
+
+    def operational_history(self, token):
+        self._human_operation(token,"history.read")
+        return {"tasks":self._task_store.history(),
+                "security":[dict(zip(("seq","created_utc","task_id","actor","action"),r))
+                            for r in self._audit.read(100)]}
