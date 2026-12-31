@@ -47,3 +47,32 @@ Skills are disabled by default. To opt in, pass `skills=builtin_skills()` (from 
 The initial built-ins are `skill.word_count` and `skill.verify_evidence`. The latter accepts JSON containing `sources` (1–8 objects of the form `{"id":"s1","text":"supplied source text"}`) and `evidence` (1–32 objects of the form `{"source_id":"s1","quote":"source text"}`). It checks literal presence in the provided source, reporting offsets in Python Unicode characters, and explicitly marks source authenticity and claim truth as unverified. Human review is always required; no external fetching or memory writing is performed. Deterministic skills do not consume model budget.
 
 A custom registry accepts only host-provided trusted Python callables. It does not discover packages, accept executable code from users, launch tools based on model output, or impose an OS sandbox on registered callables. Do not register arbitrary untrusted plugins.
+
+## Experimental local JSON API
+
+The trusted host can use `alumicitadel.local_api.create_server(runtime, port=8765)` with a managed runtime. Run the server explicitly:
+
+```python
+from alumicitadel.local_api import create_server
+
+# runtime must be configured by trusted host code as above.
+with create_server(runtime, port=8765) as server:
+    server.serve_forever()
+```
+
+The default binding is strictly IPv4 loopback, `127.0.0.1`; it is intentionally single-threaded and accepts only JSON requests with a body of at most 65,536 bytes. It does not provision sessions. Agents and reviewers must get separate sessions from the trusted host. No request payload or bearer token is logged by the default handler.
+
+GET `/health` returns only service status. All other routes are POST with `Content-Type: application/json` and `Authorization: Bearer [session token]`. Fields must match exactly:
+
+| Route | JSON fields |
+|---|---|
+| /tasks/submit | recipient, permission, description |
+| /tasks/approve, /tasks/reject, /tasks/read, /tasks/run | task_id |
+| /mail/send | recipient, body |
+| /mail/peek, /memory/read | empty object |
+| /mail/ack | delivery_id (integer) |
+| /memory/write | owner (agent ID or null), body |
+
+Successful operations return JSON with a `data` field. Permission denials return a generic 403; invalid requests return a generic 400; unavailable operations return a generic 409. The transport delegates authorization to the runtime. The model output is returned as text without execution.
+
+For n8n on the same host and network namespace, an HTTP Request node can target these local endpoints using role-specific bearer credentials issued by the host. Do not share the reviewer credential with an agent workflow. The trusted reviewer must approve independently. This is only an integration contract; n8n has not been tested against it. Docker-based n8n may run in a separate network namespace and cannot use this loopback endpoint directly without a separately designed trusted transport. Do not change the server to bind to all interfaces or add a public tunnel. TLS, rate limiting, concurrent request scheduling, production authentication and remote access are not implemented.

@@ -1,0 +1,115 @@
+"""Experimental loopback JSON API for a trusted managed runtime.
+
+No provisioning endpoints, remote bind, CORS, arbitrary commands, or automatic
+execution from model output. This transport is not a production security boundary.
+"""
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+
+_MAX_BODY = 65536
+
+def _string(value):
+    return isinstance(value, str) and bool(value.strip())
+
+def _owner(value):
+    return value is None or _string(value)
+
+def _integer(value):
+    return type(value) is int
+
+def create_server(runtime, port=0):
+    """Bind IPv4 loopback only. Trusted host must issue sessions separately."""
+    if runtime.executor is None:
+        raise ValueError("Managed execution is required")
+    if type(port) is not int or not 0 <= port <= 65535:
+        raise ValueError("Invalid port")
+    operations = {
+        "/tasks/submit": ({"recipient":_string,"permission":_string,"description":_string},
+                          lambda t,d: asdict(runtime.gateway.submit(t,**d))),
+        "/tasks/approve": ({"task_id":_string},
+                           lambda t,d: asdict(runtime.gateway.transition(t,d["task_id"],"approve"))),
+        "/tasks/reject": ({"task_id":_string},
+                          lambda t,d: asdict(runtime.gateway.transition(t,d["task_id"],"reject"))),
+        "/tasks/read": ({"task_id":_string},lambda t,d: asdict(runtime.gateway.get(t,**d))),
+        "/tasks/run": ({"task_id":_string},lambda t,d: {"result":runtime.executor.run(t,**d)}),
+        "/mail/send": ({"recipient":_string,"body":_string},lambda t,d: {"id":runtime.mail.send(t,**d)}),
+        "/mail/peek": ({},lambda t,d: [asdict(x) for x in runtime.mail.peek(t)]),
+        "/mail/ack": ({"delivery_id":_integer},lambda t,d: runtime.mail.acknowledge(t,**d)),
+        "/memory/read": ({},lambda t,d: runtime.memory.read(t)),
+        "/memory/write": ({"owner":_owner,"body":_string},lambda t,d: runtime.memory.write(t,**d)),
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            self.request.settimeout(5)
+            super().setup()
+
+        def log_message(self, format, *args):
+            # No request paths, tokens, or payloads in default logs.
+            pass
+
+        def _reply(self, status, payload):
+            data = json.dumps(payload,ensure_ascii=True).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type","application/json; charset=utf-8")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Connection","close")
+            self.send_header("Content-Length",str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _local(self):
+            expected = "127.0.0.1:" + str(self.server.server_port)
+            return self.headers.get_all("Host") == [expected] and self.headers.get("Origin") is None
+
+        def do_GET(self):
+            if not self._local():
+                return self._reply(403,{"error":"denied"})
+            if self.path != "/health":
+                return self._reply(404,{"error":"not found"})
+            self._reply(200,{"status":"ok"})
+
+        def do_POST(self):
+            if not self._local():
+                return self._reply(403,{"error":"denied"})
+            route = operations.get(self.path)
+            if route is None:
+                return self._reply(404,{"error":"not found"})
+            auth = self.headers.get_all("Authorization",[])
+            if len(auth)!=1 or not auth[0].startswith("Bearer ") or not 1<=len(auth[0][7:])<=128:
+                return self._reply(403,{"error":"denied"})
+            if self.headers.get_all("Content-Type") != ["application/json"] or self.headers.get("Transfer-Encoding") is not None:
+                return self._reply(400,{"error":"invalid request"})
+            lengths = self.headers.get_all("Content-Length",[])
+            if len(lengths)!=1 or not lengths[0].isascii() or not lengths[0].isdigit() or len(lengths[0])>6:
+                return self._reply(400,{"error":"invalid request"})
+            length = int(lengths[0])
+            if not 1<=length<=_MAX_BODY:
+                return self._reply(413,{"error":"invalid size"})
+            try:
+                raw = self.rfile.read(length)
+                if len(raw)!=length:
+                    raise ValueError("Incomplete request")
+                def unique(pairs):
+                    result = dict(pairs)
+                    if len(result)!=len(pairs):
+                        raise ValueError("Duplicate key")
+                    return result
+                data = json.loads(raw.decode("utf-8"),object_pairs_hook=unique)
+                schema, operation = route
+                if not isinstance(data,dict) or set(data)!=set(schema) or any(not check(data[k]) for k,check in schema.items()):
+                    raise ValueError("Invalid fields")
+                result = operation(auth[0][7:],data)
+            except PermissionError:
+                return self._reply(403,{"error":"denied"})
+            except (ValueError,TypeError,RecursionError,TimeoutError):
+                return self._reply(400,{"error":"invalid request"})
+            except RuntimeError:
+                return self._reply(409,{"error":"operation unavailable"})
+            except Exception:
+                return self._reply(500,{"error":"operation failed"})
+            self._reply(200,{"data":result})
+
+    return HTTPServer(("127.0.0.1",port),Handler)
