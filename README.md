@@ -54,3 +54,7 @@ Use `Provisioner` to issue sessions for registered agents and separately configu
 ## Segurança e comunicação (experimental)
 
 Use o Provisioner para emitir sessões de identidades cadastradas e o TaskGateway para operações autenticadas. A comunicação exige permissão explícita message e vínculo hierárquico direto. A caixa de mensagens é temporária e limitada. Os componentes internos devem permanecer sob controle do processo confiável; não constituem isolamento de código não confiável.
+
+## Experimental model execution and storage
+
+The ModelRouter assigns trusted adapters to agent IDs and reserves a process-local estimated budget before requests. Executor requires an approved task and authenticated gateway transitions; model output is text only. DurableMailbox persists messages in SQLite with destructive receipt. Memory supports human-approved private and shared records with explicit read permission. ProcessMockModel runs a fixed trusted mock in a separate Python process, not a security sandbox. These modules are experimental and are not all wired into SecureRuntime. Real Ollama inference, provider token accounting, durable budgets, reliable message acknowledgement and OS-level sandboxing remain pending.
