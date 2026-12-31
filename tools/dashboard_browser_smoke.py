@@ -1,0 +1,114 @@
+"""Optional real-browser smoke test using a locally installed ChromeDriver.
+
+No extra Python dependency. Only opens the disposable loopback demo.
+"""
+import base64
+import json
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.request
+import urllib.error
+
+from alumicitadel.host import build_host
+from alumicitadel.local_api import create_server
+
+def main():
+    driver = shutil.which("chromedriver")
+    if not driver:
+        raise RuntimeError("ChromeDriver is not installed")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port=sock.getsockname()[1]
+    proc=subprocess.Popen([driver,f"--port={port}","--allowed-ips=127.0.0.1"],
+                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    endpoint=f"http://127.0.0.1:{port}"
+    sid=None
+    def request(path,body=None,method=None):
+        data=json.dumps(body).encode() if body is not None else None
+        req=urllib.request.Request(endpoint+path,data=data,method=method,
+                                   headers={"Content-Type":"application/json"})
+        with opener.open(req,timeout=15) as response:
+            value=json.load(response).get("value")
+        return value
+    def wait(fn, seconds=15):
+        deadline=time.monotonic()+seconds
+        while time.monotonic()<deadline:
+            try:
+                result=fn()
+                if result:return result
+            except (OSError,urllib.error.URLError):
+                pass
+            time.sleep(.1)
+        raise RuntimeError("Browser condition not satisfied")
+    try:
+        wait(lambda:request("/status"))
+        session=request("/session",{"capabilities":{"alwaysMatch":{"browserName":"chrome",
+            "goog:chromeOptions":{"args":["--headless=new","--disable-dev-shm-usage",
+                                           "--window-size=1440,950","--disable-background-networking"]}}}})
+        sid=session["sessionId"]
+        prefix="/session/"+sid
+        def js(script,*args):
+            return request(prefix+"/execute/sync",{"script":script,"args":args})
+        def check(script):
+            wait(lambda:js("return Boolean("+script+")"))
+        with tempfile.TemporaryDirectory() as folder:
+            r=build_host(Path(folder)/"browser.sqlite3")
+            sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
+                      "reviewer":r.provisioner.issue_human("reviewer")}
+            with create_server(r) as server:
+                thread=threading.Thread(target=server.serve_forever,daemon=True)
+                thread.start()
+                try:
+                    request(prefix+"/url",{"url":f"http://127.0.0.1:{server.server_port}/"})
+                    def connect(role):
+                        js("document.getElementById('token').value=arguments[0];document.getElementById('loginForm').requestSubmit();",sessions[role])
+                        check("document.querySelector('#status').textContent==='Connected.'")
+                    def switch(role):
+                        js("document.getElementById('logout').click()")
+                        connect(role)
+                    def button(label):
+                        js("const b=[...document.querySelectorAll('button')].find(x=>x.textContent===arguments[0]);if(!b)throw new Error('Missing button');b.click()",label)
+                    connect("lead")
+                    js("document.getElementById('description').value=arguments[0];document.getElementById('submitForm').requestSubmit()", "Review plan. <img src=x onerror=alert(1)>")
+                    check("document.querySelector('#taskState').textContent==='pending'")
+                    switch("reviewer")
+                    js("document.querySelector('.taskrow').click()")
+                    check("document.querySelector('#actions').textContent.includes('Approve')")
+                    button("Approve")
+                    check("document.querySelector('#taskState').textContent==='approved'")
+                    switch("worker")
+                    js("document.querySelector('.taskrow').click()")
+                    check("document.querySelector('#actions').textContent.includes('Execute')")
+                    button("Execute")
+                    check("document.querySelector('#taskState').textContent==='completed'")
+                    check("document.querySelector('#detail').textContent.includes('Simulated response')")
+                    check("document.querySelectorAll('#detail img').length===0")
+                    switch("reviewer")
+                    js("document.querySelector('.taskrow').click()")
+                    check("document.querySelector('#taskState').textContent==='completed'")
+                    check("localStorage.length===0 && sessionStorage.length===0")
+                    out=Path("browser-smoke.png")
+                    out.write_bytes(base64.b64decode(request(prefix+"/screenshot")))
+                    request(prefix+"/window/rect",{"width":390,"height":844})
+                    check("document.documentElement.scrollWidth<=window.innerWidth")
+                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout passed.")
+                finally:
+                    server.shutdown()
+                    thread.join(5)
+    finally:
+        if sid:
+            try: request("/session/"+sid,method="DELETE")
+            except OSError: pass
+        proc.terminate()
+        try:proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill();proc.wait()
+
+if __name__=="__main__":
+    main()

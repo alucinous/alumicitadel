@@ -233,3 +233,4 @@ __marimo__/
 *.db-wal
 *.db-shm
 *.leases/
+browser-smoke.png

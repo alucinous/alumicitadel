@@ -1,0 +1,40 @@
+name: Integration smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/integration.yml"
+      - "alumicitadel/container_model.py"
+      - "alumicitadel/local_api.py"
+      - "alumicitadel/web/**"
+      - "alumicitadel/host.py"
+      - "tools/dashboard_browser_smoke.py"
+permissions:
+  contents: read
+jobs:
+  docker-mock:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare public test image on CI only
+        run: docker pull python:3.11-slim
+      - name: Run restricted container using immutable local image ID
+        run: python -m alumicitadel.demo --docker-image "$(docker image inspect --format '{{.Id}}' python:3.11-slim)"
+  browser:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: chromedriver --version
+      - run: python -m tools.dashboard_browser_smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-dashboard-smoke
+          path: browser-smoke.png
