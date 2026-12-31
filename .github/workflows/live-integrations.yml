@@ -1,0 +1,55 @@
+name: Live service integrations
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/live-integrations.yml"
+      - "tools/live_ollama_smoke.py"
+      - "tools/live_n8n_smoke.py"
+      - "tools/live_research_smoke.py"
+permissions:
+  contents: read
+jobs:
+  ollama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare local CPU-only Ollama on disposable runner
+        run: |
+          docker pull ollama/ollama:latest
+          docker image inspect --format '{{.Id}}' ollama/ollama:latest
+          docker run -d --name citadel-ollama-smoke -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          for i in {1..30}; do if curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null; then break; fi; sleep 2; done
+          curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec citadel-ollama-smoke ollama pull smollm2:135m-instruct-q4_K_M
+          docker exec citadel-ollama-smoke ollama --version
+      - run: python -m tools.live_ollama_smoke --model smollm2:135m-instruct-q4_K_M
+      - if: always()
+        run: docker rm -f citadel-ollama-smoke || true
+  n8n:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare public n8n test image on disposable runner
+        run: |
+          docker pull docker.n8n.io/n8nio/n8n:latest
+          docker image inspect --format '{{.Id}}' docker.n8n.io/n8nio/n8n:latest
+          docker run --rm --entrypoint n8n docker.n8n.io/n8nio/n8n:latest --version
+      - run: python -m tools.live_n8n_smoke
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m tools.live_research_smoke
