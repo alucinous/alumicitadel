@@ -13,6 +13,10 @@ class Policy:
             normalized[identity] = values
         self._grants = MappingProxyType(normalized)
 
+    def operations(self, principal):
+        return sorted(self._grants.get(principal.id, ()))
+
     def require(self, principal, operation):
         if operation not in self._grants.get(principal.id, ()):
             raise PermissionError("Operation denied")
+

@@ -6,6 +6,7 @@ execution from model output. This transport is not a production security boundar
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+from importlib.resources import files
 
 _MAX_BODY = 65536
 
@@ -25,6 +26,9 @@ def create_server(runtime, port=0):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     operations = {
+        "/session": ({},lambda t,d: runtime.gateway.describe_session(t)),
+        "/organization/list": ({},lambda t,d: runtime.gateway.organization_summary(t)),
+        "/budget/status": ({},lambda t,d: runtime.budget_status(t)),
         "/tasks/submit": ({"recipient":_string,"permission":_string,"description":_string},
                           lambda t,d: asdict(runtime.gateway.submit(t,**d))),
         "/tasks/approve": ({"task_id":_string},
@@ -64,14 +68,32 @@ def create_server(runtime, port=0):
 
         def _local(self):
             expected = "127.0.0.1:" + str(self.server.server_port)
-            return self.headers.get_all("Host") == [expected] and self.headers.get("Origin") is None
+            origin = self.headers.get_all("Origin",[])
+            return self.headers.get_all("Host") == [expected] and origin in ([],["http://"+expected])
 
         def do_GET(self):
             if not self._local():
                 return self._reply(403,{"error":"denied"})
-            if self.path != "/health":
+            if self.path == "/health":
+                return self._reply(200,{"status":"ok"})
+            assets = {"/":("index.html","text/html; charset=utf-8"),
+                      "/dashboard.css":("dashboard.css","text/css; charset=utf-8"),
+                      "/dashboard.js":("dashboard.js","text/javascript; charset=utf-8")}
+            asset = assets.get(self.path)
+            if asset is None:
                 return self._reply(404,{"error":"not found"})
-            self._reply(200,{"status":"ok"})
+            name, content_type = asset
+            raw = files("alumicitadel").joinpath("web", name).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type",content_type)
+            self.send_header("Content-Length",str(len(raw)))
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("X-Frame-Options","DENY")
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+            self.end_headers()
+            self.wfile.write(raw)
 
         def do_POST(self):
             if not self._local():

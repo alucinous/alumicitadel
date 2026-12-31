@@ -11,3 +11,7 @@ dependencies = []
 
 [tool.setuptools.packages.find]
 include = ["alumicitadel*"]
+
+
+[tool.setuptools.package-data]
+alumicitadel = ["web/*.html", "web/*.css", "web/*.js"]

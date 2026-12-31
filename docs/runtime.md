@@ -63,13 +63,13 @@ with create_server(runtime, port=8765) as server:
 
 The default binding is strictly IPv4 loopback, `127.0.0.1`; it is intentionally single-threaded and accepts only JSON requests with a body of at most 65,536 bytes. It does not provision sessions. Agents and reviewers must get separate sessions from the trusted host. No request payload or bearer token is logged by the default handler.
 
-GET `/health` returns only service status. All other routes are POST with `Content-Type: application/json` and `Authorization: Bearer [session token]`. Fields must match exactly:
+GET `/health` returns only service status; GET `/` and two fixed asset routes serve the local dashboard. API operations are POST with `Content-Type: application/json` and `Authorization: Bearer [session token]`. Fields must match exactly:
 
 | Route | JSON fields |
 |---|---|
 | /tasks/submit | recipient, permission, description |
 | /tasks/approve, /tasks/reject, /tasks/read, /tasks/run, /tasks/recover | task_id |
-| /tasks/list | empty object |
+| /tasks/list, /session, /organization/list, /budget/status | empty object |
 | /mail/send | recipient, body |
 | /mail/peek, /memory/read | empty object |
 | /mail/ack | delivery_id (integer) |
@@ -103,3 +103,13 @@ python -m alumicitadel.demo --ollama qwen2.5:3b
 ```
 
 The first action checks only the local daemon inventory and exits nonzero when unavailable or the exact model name is absent. The second deliberately requests inference. Neither downloads a model. The daemon is trusted; check its own configuration to ensure it does not forward to a remote provider. Automated tests exercise the actual loopback HTTP contract using a local synthetic server, including usage metrics, not an installed language model.
+
+## Local dashboard
+
+Run `python -m alumicitadel.host --db citadel-demo.sqlite3` in a private interactive terminal. It creates a dedicated sample organization with lead, worker and reviewer identities and prints separate ephemeral bearer sessions to that terminal. They expire after one hour. Do not record the terminal or paste credentials into issue reports. Closing/restarting the host invalidates sessions, but the dedicated database and leases persist.
+
+Open http://127.0.0.1:8765/ in a local browser. The dashboard accepts only explicitly issued tokens, retains the active token in volatile page memory rather than browser storage, and renders user/model text via text nodes. A same-host origin is allowed; cross-origin requests, unexpected Host headers, framing, arbitrary asset paths and credential issuance over HTTP remain blocked. The lead can submit to direct reports, human reviewers can approve/reject or recover interrupted tasks, and assigned workers can execute approved tasks. The reviewer can inspect the budget. The task view is capped at 100 recent entries; it is not an organization editor, production identity system or complete observability service.
+
+`org.read` grants access to basic hierarchy metadata; `budget.read` additionally requires a configured human account. The dashboard's buttons are convenience controls, never the authorization boundary. The HTTP contract and security headers are regression-tested; browser visual/interaction testing depends on a working local browser.
+
+Use the inactive sample workflows in [integrations/n8n](../integrations/n8n/README.md) for a same-namespace n8n preview. Import/run in an actual n8n installation is still pending. The Docker engine, Docker-based n8n networking and Ollama model execution require separate runtime validation.

@@ -23,6 +23,18 @@ python -m alumicitadel.demo --ollama qwen2.5:3b
 
 The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; automated tests mock the HTTP response and do not prove real inference.
 
+## Local dashboard
+
+Start the sample host from a private interactive terminal, using a dedicated local database:
+
+```bash
+python -m alumicitadel.host --db citadel-demo.sqlite3
+```
+
+Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization and reviewer-only model budget. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
+
+Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. A live n8n import/run, real Ollama inference and real Docker container validation remain separate environment checks.
+
 ## Features
 
 | Component | Current capability |
@@ -36,6 +48,8 @@ The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and
 | Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
 | Process separation | Fixed mock subprocess; optional restricted Docker mock worker (command contract tested, live engine pending) |
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
+| Dashboard | Experimental local web panel for scoped tasks, organization, review, execution and budget |
+| n8n | Three inactive manual workflow examples with separate credentials; live import pending |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
 
 ## Integrate the trusted runtime
@@ -80,7 +94,7 @@ See [runtime operational notes](docs/runtime.md) before deploying. The example d
 - Validate real local inference, improve token budgeting and extend supervised recovery.
 - Validate the optional Docker worker on a real engine and design production isolation before introducing untrusted workers or plugins.
 - Expand the initial offline evidence matching and approved deterministic skills; add safe source retrieval only after an isolation and provenance design.
-- Expand the local API, validate n8n integration and build an organizational editor UI.
+- Validate the local dashboard in browsers and n8n in a live instance; extend the dashboard into a configurable organizational editor.
 - Prepare an installable preview release with usage guides and contribution examples.
 
 ## Português

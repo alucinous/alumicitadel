@@ -47,6 +47,18 @@ class TaskGateway:
             self._deny(principal.id, "task_read_denied")
         return task
 
+    def describe_session(self, token):
+        principal = self._authenticate(token)
+        self._require(principal, "task.read")
+        return {"id":principal.id,"kind":principal.kind,
+                "operations":self._policy.operations(principal) if self._policy is not None else []}
+
+    def organization_summary(self, token):
+        principal = self._authenticate(token)
+        self._require(principal, "org.read")
+        return [{"id":a.id,"role":a.role,"manager":a.manager}
+                for a in self._manager.organization.agents.values()]
+
     def list_tasks(self, token, limit=100):
         principal = self._authenticate(token)
         self._require(principal, "task.read")

@@ -1,0 +1,93 @@
+import http.client
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from alumicitadel.host import build_host
+from alumicitadel.local_api import create_server
+
+class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        self.folder=tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.runtime=build_host(Path(self.folder.name)/"dashboard.db")
+        self.lead=self.runtime.provisioner.issue_agent("lead")
+        self.worker=self.runtime.provisioner.issue_agent("worker")
+        self.reviewer=self.runtime.provisioner.issue_human("reviewer")
+        self.server=create_server(self.runtime)
+        self.addCleanup(self.server.server_close)
+        self.thread=threading.Thread(target=self.server.serve_forever,kwargs={"poll_interval":0.01},daemon=True)
+        self.thread.start()
+        self.addCleanup(self.thread.join,2)
+        self.addCleanup(self.server.shutdown)
+
+    def request(self,path,token=None,data=None,origin=None):
+        con=http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=10)
+        try:
+            headers={}
+            if token is not None:
+                headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}
+            if origin: headers["Origin"]=origin
+            con.request("POST" if token is not None else "GET",path,
+                        body=json.dumps(data or {}) if token else None,headers=headers)
+            response=con.getresponse()
+            body=response.read()
+            return response.status,dict(response.getheaders()),body
+        finally:
+            con.close()
+
+    def post(self,path,token,data=None):
+        status,headers,body=self.request(path,token,data,origin=f"http://127.0.0.1:{self.server.server_port}")
+        return status,json.loads(body)
+
+    def test_assets_and_security_headers(self):
+        for path,mime in [("/","text/html"),("/dashboard.css","text/css"),("/dashboard.js","text/javascript")]:
+            status,headers,body=self.request(path)
+            self.assertEqual(status,200)
+            self.assertTrue(headers["Content-Type"].startswith(mime))
+            self.assertIn("default-src 'none'",headers["Content-Security-Policy"])
+            self.assertEqual(headers["X-Frame-Options"],"DENY")
+            self.assertNotIn(self.lead.encode(),body)
+        self.assertEqual(self.request("/../../pyproject.toml")[0],404)
+
+    def test_dashboard_contract_with_independent_credentials(self):
+        status,session=self.post("/session",self.lead)
+        self.assertEqual((status,session["data"]["id"]),(200,"lead"))
+        self.assertEqual(self.post("/organization/list",self.lead)[0],200)
+        self.assertEqual(self.post("/budget/status",self.lead)[0],403)
+        status,task=self.post("/tasks/submit",self.lead,{"recipient":"worker","permission":"research","description":"<script>not executable</script>"})
+        self.assertEqual(status,200)
+        taskid={"task_id":task["data"]["id"]}
+        self.assertEqual(self.post("/tasks/run",self.worker,taskid)[0],403)
+        self.assertEqual(self.post("/tasks/approve",self.worker,taskid)[0],403)
+        self.assertEqual(self.post("/tasks/approve",self.reviewer,taskid)[0],200)
+        self.assertEqual(self.post("/tasks/run",self.worker,taskid)[0],200)
+        status,result=self.post("/tasks/read",self.reviewer,taskid)
+        self.assertEqual((status,result["data"]["state"]),(200,"completed"))
+        self.assertEqual(result["data"]["description"],"<script>not executable</script>")
+        self.assertEqual(self.post("/tasks/list",self.reviewer)[1]["data"][0]["state"],"completed")
+        self.assertLess(self.post("/budget/status",self.reviewer)[1]["data"]["remaining"],8192)
+
+    def test_workflows_are_inactive_and_backend_compatible(self):
+        # Use the committed JSON bodies through the real HTTP API. This does
+        # not substitute for importing/running them inside an n8n installation.
+        base=Path("integrations/n8n")
+        def payload(filename):
+            data=json.loads((base/filename).read_text())
+            self.assertFalse(data["active"])
+            node=data["nodes"][1]["parameters"]
+            self.assertEqual(node["genericAuthType"],"httpHeaderAuth")
+            self.assertNotIn("credentials",data["nodes"][1])
+            self.assertNotIn("Authorization",node)
+            return node["url"].split(":8765",1)[1],json.loads(node["jsonBody"])
+        route,body=payload("submit-task.json")
+        code,task=self.post(route,self.lead,body)
+        self.assertEqual(code,200)
+        taskid={"task_id":task["data"]["id"]}
+        route,_=payload("execute-approved-task.json")
+        self.assertEqual(self.post(route,self.worker,taskid)[0],403)
+        self.assertEqual(self.post("/tasks/approve",self.reviewer,taskid)[0],200)
+        self.assertEqual(self.post(route,self.worker,taskid)[0],200)
+        route,body=payload("list-tasks.json")
+        self.assertEqual(self.post(route,self.lead,body)[1]["data"][0]["state"],"completed")

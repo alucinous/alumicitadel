@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlumiCitadel — Operations</title>
+<link rel="stylesheet" href="/dashboard.css">
+<script src="/dashboard.js" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
+  <nav aria-label="Dashboard sections"><a class="active" href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a></nav>
+  <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
+</aside>
+<main>
+<header><div><div class="eyebrow">CONTROL PANEL</div><h1>Operations</h1></div><div class="session"><span id="identity">Disconnected</span><button id="logout" class="secondary" hidden>Disconnect</button></div></header>
+<section id="login" class="panel login">
+  <h2>Connect your session</h2>
+  <p>Enter a session token issued by the trusted local host. Use your own role-specific token.</p>
+  <form id="loginForm"><label for="token">Session token</label><div class="inline"><input type="password" id="token" autocomplete="off" required maxlength="128"><button type="submit">Connect</button></div></form>
+</section>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<div id="workspace" hidden>
+  <section id="tasks">
+    <div class="sectionhead"><div><h2>Task queue</h2><p>Up to 100 recent tasks visible to your session.</p></div><button id="refresh" class="secondary">Refresh</button></div>
+    <div class="metrics">
+      <article><span>Pending review</span><strong id="metricPending">0</strong></article>
+      <article><span>Approved / running</span><strong id="metricActive">0</strong></article>
+      <article><span>Completed</span><strong id="metricCompleted">0</strong></article>
+      <article><span>Failed / rejected</span><strong id="metricFailed">0</strong></article>
+    </div>
+    <div class="taskgrid">
+      <section class="panel queue"><div class="sectionhead"><h3>Tasks</h3><label class="filter">Filter <select id="filter"><option value="">All states</option><option>pending</option><option>approved</option><option>running</option><option>completed</option><option>failed</option><option>rejected</option></select></label></div><div id="tasklist" class="tasklist"></div></section>
+      <section class="panel details"><div class="sectionhead"><h3>Task detail</h3><span id="taskState" class="pill" hidden></span></div><div id="detail">Select a task to inspect its description and result.</div><div id="actions" class="actions"></div></section>
+    </div>
+    <section class="panel" id="submitPanel" hidden><h3>Delegate a task</h3><form id="submitForm"><div class="formgrid"><label>Recipient<select id="recipient" required></select></label><label>Permission<input id="permission" required value="research" maxlength="128"></label></div><label>Description<textarea id="description" rows="3" maxlength="16384" required></textarea></label><button type="submit">Submit for approval</button></form></section>
+  </section>
+  <div class="bottomgrid">
+    <section id="organization" class="panel"><h3>Organization</h3><div id="orgList" class="orglist"></div></section>
+    <section id="budget" class="panel"><h3>Model usage</h3><div id="budgetContent">Reviewer access required.</div></section>
+  </div>
+</div>
+<footer>AlumiCitadel · Experimental runtime · Do not expose this service publicly.</footer>
+</main>
+</body>
+</html>

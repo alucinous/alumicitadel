@@ -41,3 +41,10 @@ class SecureRuntime:
             self.budget = BudgetLedger(database, budget)
             router = ModelRouter(models, assignments, budget, ledger=self.budget)
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
+
+    def budget_status(self, token):
+        principal = self.gateway._authenticate(token)
+        self.gateway._require(principal, "budget.read")
+        if principal.kind != "human" or principal.id not in self.gateway._approvers or self.budget is None:
+            self.gateway._deny(principal.id, "budget_read_denied")
+        return {"remaining":self.budget.remaining,"usage":self.budget.summary()}
