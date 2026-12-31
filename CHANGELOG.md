@@ -11,10 +11,10 @@
 - Loopback-only JSON API and web dashboard with task review, execution, hierarchy and reviewer usage.
 - Inactive n8n sample workflows with separate roles; explicit real-service CI integration checks.
 - Opt-in public HTTPS source capture, reviewer resource measurements and timestamped history.
-- Regression tests, installable wheel smoke check and actual [Linux browser/Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53040809364).
+- Regression tests, installable wheel smoke check and actual [Linux browser/Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726).
 
 ### Limitations
 
-A preview is not production security software. No arbitrary untrusted code, unrestricted external source fetching, remote API exposure, automatic factual verification, encrypted storage, or production identity system. The [separate live-service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043254676) verified Ollama inference and a supervised HTTPS capture; n8n credential initialization remains unresolved. Operator-machine checks are separate. See [release checklist](docs/release-checklist.md) and [runtime notes](docs/runtime.md).
+A preview is not production security software. No arbitrary untrusted code, unrestricted external source fetching, remote API exposure, automatic factual verification, encrypted storage, or production identity system. The [separate live-service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) verified Ollama inference, a supervised HTTPS capture and real n8n 3.7.9 import and supervised execution in a disposable Linux same-network-namespace instance. Operator-machine checks are separate. See [release checklist](docs/release-checklist.md) and [runtime notes](docs/runtime.md).
 
 No release tag is implied by this candidate section. See [candidate release notes](docs/release-notes/0.1.0a1.md).

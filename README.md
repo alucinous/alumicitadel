@@ -21,7 +21,7 @@ To explicitly try an already installed Ollama model on your own machine:
 python -m alumicitadel.demo --ollama qwen2.5:3b
 ```
 
-The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; automated tests use a synthetic loopback HTTP server and do not prove real inference.
+The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; offline regression tests use a synthetic loopback HTTP server; separate live-service CI verified real CPU inference.
 
 ## Local dashboard
 
@@ -33,7 +33,7 @@ python -m alumicitadel.host --db citadel-demo.sqlite3
 
 Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, and operational history. Independent reviewers can add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. Use a new dedicated database to activate a configuration: `python -m alumicitadel.host --db custom.sqlite3 --organization organization-draft.json`. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
-Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53043254676) verified real Ollama CPU inference and an approved public HTTPS capture; n8n credential initialization failed and remains an open integration gate. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726) passed; Windows Docker validation remains pending.
+Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726) passed; Windows Docker validation remains pending.
 
 ## Features
 
@@ -50,7 +50,7 @@ Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the 
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
 | Dashboard | Scoped task operations, validated organization draft editor, resource metrics and operational history |
 | Research | Explicit host allowlist for supervised HTTPS source capture with fingerprints; disabled by default |
-| n8n | Three inactive manual workflow examples with separate credentials; live credential initialization pending |
+| n8n | Three inactive manual workflow examples with separate credentials; real Linux import and supervised execution passed |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
 
 ## Integrate the trusted runtime
@@ -92,10 +92,10 @@ See [runtime operational notes](docs/runtime.md) before deploying and the [relea
 
 ## Roadmap
 
-- Validate real local inference, improve token budgeting and extend supervised recovery.
+- Validate additional local models and operator machines, improve token budgeting and extend supervised recovery.
 - Extend Docker validation to Windows and design production isolation before introducing untrusted workers or plugins.
 - Validate and expand the opt-in research capture, improve provenance and evidence review.
-- Expand browser coverage, complete live n8n validation, and improve the draft editor and operator onboarding.
+- Expand browser coverage, expand n8n deployment validation, and improve the draft editor and operator onboarding.
 - Prepare an installable preview release with usage guides and contribution examples.
 
 ## Português

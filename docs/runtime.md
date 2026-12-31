@@ -39,7 +39,7 @@ Keep SQLite files accessible only to the trusted host, back up before upgrading,
 
 ## Validation
 
-The offline demo and regression suite run on Python 3.11+. A real Ollama smoke test is optional, explicitly selected by the operator, and not part of the offline suite. The [separate Linux live-service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043254676) verified real CPU inference using a small test model; this does not establish support for any particular operator machine or model.
+The offline demo and regression suite run on Python 3.11+. A real Ollama smoke test is optional, explicitly selected by the operator, and not part of the offline suite. The [separate Linux live-service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) verified real CPU inference using a small test model; this does not establish support for any particular operator machine or model.
 
 ## Optional deterministic skills and evidence checking
 
@@ -77,7 +77,7 @@ GET `/health` returns only service status; GET `/` and two fixed asset routes se
 
 Successful operations return JSON with a `data` field. Permission denials return a generic 403; invalid requests return a generic 400; unavailable operations return a generic 409. The transport delegates authorization to the runtime. The model output is returned as text without execution.
 
-For n8n on the same host and network namespace, an HTTP Request node can target these local endpoints using role-specific bearer credentials issued by the host. Do not share the reviewer credential with an agent workflow. The trusted reviewer must approve independently. The HTTP contract is tested; a real n8n 3.7.9 initialization attempt failed at credential import, so end-to-end execution is still unverified. Docker-based n8n may run in a separate network namespace and cannot use this loopback endpoint directly without a separately designed trusted transport. Do not change the server to bind to all interfaces or add a public tunnel. TLS, rate limiting, concurrent request scheduling, production authentication and remote access are not implemented.
+For n8n on the same host and network namespace, an HTTP Request node can target these local endpoints using role-specific bearer credentials issued by the host. Do not share the reviewer credential with an agent workflow. The trusted reviewer must approve independently. The HTTP contract is tested; [live n8n 3.7.9 Linux CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) passed credential/workflow import, submission, denial before approval, independent approval, execution and listing on a disposable same-network-namespace instance. Docker-based n8n may run in a separate network namespace and cannot use this loopback endpoint directly without a separately designed trusted transport. Do not change the server to bind to all interfaces or add a public tunnel. TLS, rate limiting, concurrent request scheduling, production authentication and remote access are not implemented.
 
 ## Execution leases and recovery
 
@@ -112,7 +112,7 @@ Open http://127.0.0.1:8765/ in a local browser. The dashboard accepts only expli
 
 `org.read` grants access to basic hierarchy metadata; `budget.read` additionally requires a configured human account. The dashboard's buttons are convenience controls, never the authorization boundary. The HTTP contract and security headers are regression-tested. The same Linux CI integration smoke used a real Chrome browser to submit, approve, execute, inspect results, check literal rendering of untrusted text and check responsive width; a screenshot is available in the run artifacts.
 
-Use the inactive sample workflows in [integrations/n8n](../integrations/n8n/README.md) for a same-namespace n8n preview. Import/run in an actual n8n installation is still pending. The Docker engine, Docker-based n8n networking and Ollama model execution require separate runtime validation.
+Use the inactive sample workflows in [integrations/n8n](../integrations/n8n/README.md) for a same-namespace n8n preview. Import/run passed in disposable same-namespace Linux CI; the operator installation is not yet validated. The Docker engine, Docker-based n8n networking and Ollama model execution require separate runtime validation.
 
 ## Organization drafts and custom hosts
 
