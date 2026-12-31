@@ -2,11 +2,12 @@
 from .tasks import Event
 
 class TaskGateway:
-    def __init__(self, manager, sessions, approvers, security_audit=None):
+    def __init__(self, manager, sessions, approvers, security_audit=None, policy=None):
         self._manager = manager
         self._sessions = sessions
         self._approvers = frozenset(approvers)
         self._security_audit = security_audit
+        self._policy = policy
 
     def _deny(self, actor, reason):
         if self._security_audit is not None:
@@ -19,8 +20,16 @@ class TaskGateway:
         except PermissionError:
             self._deny("anonymous", "authentication_denied")
 
+    def _require(self, principal, operation):
+        if self._policy is not None:
+            try:
+                self._policy.require(principal, operation)
+            except PermissionError:
+                self._deny(principal.id, 'policy_denied')
+
     def submit(self, token, recipient, permission, description):
         principal = self._authenticate(token)
+        self._require(principal, "task.submit")
         if principal.kind != "agent":
             self._deny(principal.id, "submission_denied")
         try:
@@ -30,6 +39,9 @@ class TaskGateway:
 
     def transition(self, token, task_id, action):
         principal = self._authenticate(token)
+        if action not in ('approve', 'reject', 'start', 'complete', 'fail'):
+            self._deny(principal.id, 'transition_denied')
+        self._require(principal, 'task.' + action)
         try:
             task = self._manager.get(task_id)
         except KeyError:
