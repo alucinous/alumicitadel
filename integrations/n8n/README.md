@@ -1,6 +1,6 @@
 # n8n integration preview
 
-Three inactive manual workflows demonstrate the AlumiCitadel local API. They require an n8n process in the **same host/network namespace** as the local Python server. They are not tested with a live n8n installation yet; the HTTP requests themselves are regression-tested.
+Three inactive manual workflows demonstrate the AlumiCitadel local API. They require an n8n process in the **same host/network namespace** as the local Python server. The HTTP requests themselves are regression-tested. A [live n8n 3.7.9 CI attempt](https://github.com/alucinous/alumicitadel/actions/runs/53043254676) failed at initial credential import; end-to-end execution remains unverified.
 
 1. Start the demo host in a private terminal: `python -m alumicitadel.host --db citadel-demo.sqlite3`.
 2. Import [submit-task.json](submit-task.json), [list-tasks.json](list-tasks.json) and [execute-approved-task.json](execute-approved-task.json) through n8n's JSON workflow import.

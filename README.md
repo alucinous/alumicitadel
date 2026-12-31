@@ -33,7 +33,7 @@ python -m alumicitadel.host --db citadel-demo.sqlite3
 
 Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, and operational history. Independent reviewers can add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. Use a new dedicated database to activate a configuration: `python -m alumicitadel.host --db custom.sqlite3 --organization organization-draft.json`. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
-Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. Live n8n import/run and real Ollama inference remain separate environment checks. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53040809364) passed; Windows Docker validation remains pending.
+Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53043254676) verified real Ollama CPU inference and an approved public HTTPS capture; n8n credential initialization failed and remains an open integration gate. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726) passed; Windows Docker validation remains pending.
 
 ## Features
 
@@ -50,7 +50,7 @@ Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the 
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
 | Dashboard | Scoped task operations, validated organization draft editor, resource metrics and operational history |
 | Research | Explicit host allowlist for supervised HTTPS source capture with fingerprints; disabled by default |
-| n8n | Three inactive manual workflow examples with separate credentials; live import pending |
+| n8n | Three inactive manual workflow examples with separate credentials; live credential initialization pending |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
 
 ## Integrate the trusted runtime
@@ -95,7 +95,7 @@ See [runtime operational notes](docs/runtime.md) before deploying and the [relea
 - Validate real local inference, improve token budgeting and extend supervised recovery.
 - Extend Docker validation to Windows and design production isolation before introducing untrusted workers or plugins.
 - Validate and expand the opt-in research capture, improve provenance and evidence review.
-- Expand browser coverage and validate n8n in a live instance; extend the dashboard into a configurable organizational editor.
+- Expand browser coverage, complete live n8n validation, and improve the draft editor and operator onboarding.
 - Prepare an installable preview release with usage guides and contribution examples.
 
 ## Português

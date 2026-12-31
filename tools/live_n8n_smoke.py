@@ -86,13 +86,15 @@ def main():
                     deadline=time.monotonic()+90
                     while time.monotonic()<deadline:
                         try:
-                            with opener.open(f"http://127.0.0.1:{init_port}/healthz",timeout=2) as response:
+                            with opener.open(f"http://127.0.0.1:{init_port}/healthz/readiness",timeout=2) as response:
                                 if response.status==200:break
                         except OSError:pass
                         time.sleep(1)
-                    else:raise RuntimeError("n8n instance initialization timed out")
+                    else:raise RuntimeError("n8n database readiness timed out")
                 finally:
-                    subprocess.run(["docker","stop","-t","10",name],capture_output=True,timeout=25)
+                    subprocess.run(["docker","stop","-t","10",name],capture_output=True,timeout=25,check=True)
+                if not any(exchange.rglob("database.sqlite")):
+                    raise RuntimeError("n8n database was not persisted in the disposable mount")
                 cli("import:credentials","--input=/work/credentials.json")
                 (exchange/"credentials.json").unlink()
                 workflow("submit-task.json","lead","citadelSubmit001")

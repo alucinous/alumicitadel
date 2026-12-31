@@ -39,7 +39,7 @@ Keep SQLite files accessible only to the trusted host, back up before upgrading,
 
 ## Validation
 
-The offline demo and regression suite run on Python 3.11+. A real Ollama smoke test is optional, explicitly selected by the operator, and not part of CI.
+The offline demo and regression suite run on Python 3.11+. A real Ollama smoke test is optional, explicitly selected by the operator, and not part of the offline suite. The [separate Linux live-service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043254676) verified real CPU inference using a small test model; this does not establish support for any particular operator machine or model.
 
 ## Optional deterministic skills and evidence checking
 
@@ -77,7 +77,7 @@ GET `/health` returns only service status; GET `/` and two fixed asset routes se
 
 Successful operations return JSON with a `data` field. Permission denials return a generic 403; invalid requests return a generic 400; unavailable operations return a generic 409. The transport delegates authorization to the runtime. The model output is returned as text without execution.
 
-For n8n on the same host and network namespace, an HTTP Request node can target these local endpoints using role-specific bearer credentials issued by the host. Do not share the reviewer credential with an agent workflow. The trusted reviewer must approve independently. This is only an integration contract; n8n has not been tested against it. Docker-based n8n may run in a separate network namespace and cannot use this loopback endpoint directly without a separately designed trusted transport. Do not change the server to bind to all interfaces or add a public tunnel. TLS, rate limiting, concurrent request scheduling, production authentication and remote access are not implemented.
+For n8n on the same host and network namespace, an HTTP Request node can target these local endpoints using role-specific bearer credentials issued by the host. Do not share the reviewer credential with an agent workflow. The trusted reviewer must approve independently. The HTTP contract is tested; a real n8n 3.7.9 initialization attempt failed at credential import, so end-to-end execution is still unverified. Docker-based n8n may run in a separate network namespace and cannot use this loopback endpoint directly without a separately designed trusted transport. Do not change the server to bind to all interfaces or add a public tunnel. TLS, rate limiting, concurrent request scheduling, production authentication and remote access are not implemented.
 
 ## Execution leases and recovery
 
@@ -93,7 +93,7 @@ If you already have a trusted Python Linux image in a local Docker engine, find 
 python -m alumicitadel.demo --docker-image sha256:YOUR_64_HEX_IMAGE_ID
 ```
 
-The adapter uses the local daemon, an immutable local image ID and `--pull never`. It requests no network, no host mounts, read-only root, nonroot user, dropped capabilities, no-new-privileges, limited CPU/memory/PIDs and a small temporary filesystem. It refuses to fall back to an ordinary process if Docker is unavailable. A failed or timed-out run attempts cleanup of only its own uniquely named container; check the local engine if cleanup fails. It runs a fixed mock, not Ollama or arbitrary registered skills. Container isolation depends on engine/kernel/image integrity; Docker is not a guarantee against malicious code. The [Linux GitHub Actions integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53040809364) ran the restricted worker against a real Docker engine and a public CI test image. Your Windows Docker engine and arbitrary workloads remain unvalidated.
+The adapter uses the local daemon, an immutable local image ID and `--pull never`. It requests no network, no host mounts, read-only root, nonroot user, dropped capabilities, no-new-privileges, limited CPU/memory/PIDs and a small temporary filesystem. It refuses to fall back to an ordinary process if Docker is unavailable. A failed or timed-out run attempts cleanup of only its own uniquely named container; check the local engine if cleanup fails. It runs a fixed mock, not Ollama or arbitrary registered skills. Container isolation depends on engine/kernel/image integrity; Docker is not a guarantee against malicious code. The [Linux GitHub Actions integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726) ran the restricted worker against a real Docker engine and a public CI test image. Your Windows Docker engine and arbitrary workloads remain unvalidated.
 
 ## Ollama inventory and transport
 
