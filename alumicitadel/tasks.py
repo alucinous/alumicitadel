@@ -19,11 +19,17 @@ class Event:
     action: str
 
 class TaskManager:
-    def __init__(self, organization):
+    def __init__(self, organization, audit_store=None):
         self.organization = organization
+        self._audit_store = audit_store
         self._tasks = {}
         self._events = []
         self._lock = RLock()
+
+    def _record(self, event):
+        if self._audit_store is not None:
+            self._audit_store.append(event)
+        self._events.append(event)
 
     @property
     def events(self):
@@ -37,8 +43,8 @@ class TaskManager:
             if not isinstance(description, str) or not description.strip():
                 raise ValueError("Description required")
             task = Task(uuid4().hex, sender, recipient, permission, description)
+            self._record(Event(task.id, sender, "submitted"))
             self._tasks[task.id] = task
-            self._events.append(Event(task.id, sender, "submitted"))
             return task
 
     def transition(self, task_id, actor, action):
@@ -53,14 +59,14 @@ class TaskManager:
             }
             rule = rules.get((task.state, action))
             if rule is None or actor != rule[0]:
-                self._events.append(Event(task.id, actor, "denied"))
+                self._record(Event(task.id, actor, "denied"))
                 raise PermissionError("Transition denied")
             if action == "start" and not self.organization.can_delegate(
                 task.sender, task.recipient, task.permission
             ):
-                self._events.append(Event(task.id, actor, "denied"))
+                self._record(Event(task.id, actor, "denied"))
                 raise PermissionError("Delegation denied")
             updated = replace(task, state=rule[1])
+            self._record(Event(task.id, actor, action))
             self._tasks[task.id] = updated
-            self._events.append(Event(task.id, actor, action))
             return updated
