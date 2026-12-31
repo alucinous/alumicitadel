@@ -32,6 +32,8 @@ def create_server(runtime, port=0):
         "/tasks/reject": ({"task_id":_string},
                           lambda t,d: asdict(runtime.gateway.transition(t,d["task_id"],"reject"))),
         "/tasks/read": ({"task_id":_string},lambda t,d: asdict(runtime.gateway.get(t,**d))),
+        "/tasks/list": ({},lambda t,d: runtime.gateway.list_tasks(t)),
+        "/tasks/recover": ({"task_id":_string},lambda t,d: asdict(runtime.executor.recover(t,**d))),
         "/tasks/run": ({"task_id":_string},lambda t,d: {"result":runtime.executor.run(t,**d)}),
         "/mail/send": ({"recipient":_string,"body":_string},lambda t,d: {"id":runtime.mail.send(t,**d)}),
         "/mail/peek": ({},lambda t,d: [asdict(x) for x in runtime.mail.peek(t)]),

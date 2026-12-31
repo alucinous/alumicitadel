@@ -5,6 +5,7 @@ from .budget import BudgetLedger
 from .durable_mail import DurableMailbox
 from .execution import Executor
 from .gateway import TaskGateway
+from .leases import ExecutionLeases
 from .memory import Memory
 from .policy import Policy
 from .provisioning import Provisioner
@@ -39,4 +40,4 @@ class SecureRuntime:
         if models is not None:
             self.budget = BudgetLedger(database, budget)
             router = ModelRouter(models, assignments, budget, ledger=self.budget)
-            self.executor = Executor(manager, self.gateway, sessions, router, skills=skills)
+            self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))

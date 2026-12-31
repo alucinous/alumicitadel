@@ -47,13 +47,30 @@ class TaskGateway:
             self._deny(principal.id, "task_read_denied")
         return task
 
+    def list_tasks(self, token, limit=100):
+        principal = self._authenticate(token)
+        self._require(principal, "task.read")
+        if principal.kind == "human" and principal.id in self._approvers:
+            return self._manager.list_tasks(limit=limit)
+        if principal.kind == "agent" and principal.id in self._manager.organization.agents:
+            return self._manager.list_tasks(principal.id, limit)
+        self._deny(principal.id, "task_read_denied")
+
+    def _authorize_recovery(self, token, task_id):
+        principal = self._authenticate(token)
+        self._require(principal, "task.recover")
+        if principal.kind != "human" or principal.id not in self._approvers:
+            self._deny(principal.id, "recovery_denied")
+        self._get_for_actor(principal, task_id)
+        return principal
+
     def _get_for_actor(self, principal, task_id):
         try:
             return self._manager.get(task_id)
         except KeyError:
             self._deny(principal.id, "transition_denied")
 
-    def _start_execution(self, token, task_id):
+    def _authorize_execution(self, token, task_id):
         principal = self._authenticate(token)
         self._require(principal, "task.execute")
         task = self._get_for_actor(principal, task_id)
@@ -61,6 +78,10 @@ class TaskGateway:
             self._deny(principal.id, "execution_denied")
         if task.permission.startswith("skill."):
             self._require(principal, task.permission)
+        return principal
+
+    def _start_execution(self, token, task_id):
+        principal = self._authorize_execution(token, task_id)
         return principal, self._manager.transition(task_id, principal.id, "start")
 
     def transition(self, token, task_id, action):

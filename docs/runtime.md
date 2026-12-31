@@ -9,14 +9,15 @@ Organization delegation grants and runtime policy grants are separate. Delegatio
 | Submit task | task.submit | Registered agent and delegation rule |
 | Approve/reject | task.approve / task.reject | Independent configured human |
 | Execute | task.execute | Assigned recipient, approved task and valid delegation |
-| Read task/result | task.read | Sender, recipient or configured human |
+| Read/list tasks | task.read | Sender, recipient or configured human |
+| Recover interrupted task | task.recover | Configured human, running state and exclusive execution lease |
 | Send message | mail.send | Both agents have message permission and a direct reporting relation |
 | Peek mail | mail.read | Registered recipient with message permission |
 | Acknowledge | mail.ack | Own existing delivery |
 | Write memory | memory.write | Configured independent human; known owner or shared |
 | Read memory | memory.read | Agent also has organization permission; own and shared records only |
 
-When models are configured, the gateway rejects manual start/complete/fail transitions even if legacy grants exist. The trusted executor starts and finalizes the task; expiration or revocation after start does not interrupt an already authorized inference. This avoids losing a result due solely to session expiry. If the host crashes mid-inference or SQLite fails during finalization, a running task may require manual repair; never automatically retry an ambiguous request.
+When models are configured, the gateway rejects manual start/complete/fail transitions even if legacy grants exist. The trusted executor starts and finalizes the task; expiration or revocation after start does not interrupt an already authorized inference. This avoids losing a result due solely to session expiry. If the host crashes mid-inference or SQLite fails during finalization, an authorized human may recover an orphaned running task as failed. Never automatically retry an ambiguous request.
 
 The runtime without models maintains the earlier manual task API; do not expose that mode alongside managed execution against the same database. Use one trusted configuration per database. All identity/session provisioning is host-only, and sessions are ephemeral.
 
@@ -34,7 +35,7 @@ Peek persists messages until the recipient acknowledges them. Messages may be de
 
 Model adapters are installed and selected exclusively by trusted host code. Output is data, not instructions for shell, browser, filesystem or arbitrary tools. The fixed mock subprocess has a timeout, reduced environment and temporary working directory; it still runs with the same OS user privileges and can access resources permitted to that user. It is not approved for arbitrary untrusted scripts. The Ollama adapter communicates with a local service, not a sandboxed worker.
 
-Keep SQLite files accessible only to the trusted host, back up before upgrading, and do not reuse agent IDs across unrelated organizations in an existing database. Audit events currently cover task lifecycle and gateway denials, not every mailbox/memory action. Production credential management, multi-tenant authorization, encrypted storage, crash recovery and enforced network/filesystem isolation remain open.
+Keep SQLite files accessible only to the trusted host, back up before upgrading, and do not reuse agent IDs across unrelated organizations in an existing database. Audit events currently cover task lifecycle and gateway denials, not every mailbox/memory action. Production credential management, multi-tenant authorization, encrypted storage, automated crash reconciliation and production isolation remain open.
 
 ## Validation
 
@@ -67,7 +68,8 @@ GET `/health` returns only service status. All other routes are POST with `Conte
 | Route | JSON fields |
 |---|---|
 | /tasks/submit | recipient, permission, description |
-| /tasks/approve, /tasks/reject, /tasks/read, /tasks/run | task_id |
+| /tasks/approve, /tasks/reject, /tasks/read, /tasks/run, /tasks/recover | task_id |
+| /tasks/list | empty object |
 | /mail/send | recipient, body |
 | /mail/peek, /memory/read | empty object |
 | /mail/ack | delivery_id (integer) |
@@ -76,3 +78,28 @@ GET `/health` returns only service status. All other routes are POST with `Conte
 Successful operations return JSON with a `data` field. Permission denials return a generic 403; invalid requests return a generic 400; unavailable operations return a generic 409. The transport delegates authorization to the runtime. The model output is returned as text without execution.
 
 For n8n on the same host and network namespace, an HTTP Request node can target these local endpoints using role-specific bearer credentials issued by the host. Do not share the reviewer credential with an agent workflow. The trusted reviewer must approve independently. This is only an integration contract; n8n has not been tested against it. Docker-based n8n may run in a separate network namespace and cannot use this loopback endpoint directly without a separately designed trusted transport. Do not change the server to bind to all interfaces or add a public tunnel. TLS, rate limiting, concurrent request scheduling, production authentication and remote access are not implemented.
+
+## Execution leases and recovery
+
+Managed runtimes keep a per-task OS file lock from just before starting until finalization. A second worker or reviewer cannot claim a live task. If the worker process exits, the operating system releases the lock; an independently authenticated reviewer with `task.recover` may mark a running task failed, recording an `interrupted` event. Recovered tasks cannot run again and any ambiguous model reservation remains charged. The reviewer must submit a new task for a deliberate retry.
+
+Stop all pre-lease versions before upgrading. Keep the SQLite database and its adjacent `.leases` directory together on a trusted **local** filesystem (not NFS or a sync folder). Never delete lease files while any runtime may be active. Locks coordinate cooperating runtimes only; they are not a security boundary against an untrusted OS user. A hung but still running process retains its lease. There is no automatic expiry or re-execution.
+
+## Optional Docker mock isolation
+
+If you already have a trusted Python Linux image in a local Docker engine, find its immutable image ID using `docker image ls --no-trunc`. Explicitly opt into the fixed mock worker:
+
+```bash
+python -m alumicitadel.demo --docker-image sha256:YOUR_64_HEX_IMAGE_ID
+```
+
+The adapter uses the local daemon, an immutable local image ID and `--pull never`. It requests no network, no host mounts, read-only root, nonroot user, dropped capabilities, no-new-privileges, limited CPU/memory/PIDs and a small temporary filesystem. It refuses to fall back to an ordinary process if Docker is unavailable. A failed or timed-out run attempts cleanup of only its own uniquely named container; check the local engine if cleanup fails. It runs a fixed mock, not Ollama or arbitrary registered skills. Container isolation depends on engine/kernel/image integrity; Docker is not a guarantee against malicious code. This environment validates the command contract with mocks; a real Docker engine must be tested separately.
+
+## Ollama inventory and transport
+
+```bash
+python -m alumicitadel.demo --ollama-check qwen2.5:3b
+python -m alumicitadel.demo --ollama qwen2.5:3b
+```
+
+The first action checks only the local daemon inventory and exits nonzero when unavailable or the exact model name is absent. The second deliberately requests inference. Neither downloads a model. The daemon is trusted; check its own configuration to ensure it does not forward to a remote provider. Automated tests exercise the actual loopback HTTP contract using a local synthetic server, including usage metrics, not an installed language model.

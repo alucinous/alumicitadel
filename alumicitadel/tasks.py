@@ -66,6 +66,30 @@ class TaskManager:
             self._save(task, Event(task.id, sender, "submitted"))
             return task
 
+    def recover(self, task_id, human):
+        """Trusted host must authenticate the human and own the execution lease."""
+        with self._lock:
+            if self._task_store is not None:
+                task, revision = self._task_store.load(task_id)
+            else:
+                task, revision = self._tasks[task_id], None
+            if task.state != "running" or not isinstance(human, str) or not human.strip() or human in (task.sender, task.recipient):
+                raise PermissionError("Recovery denied")
+            updated = replace(task, state="failed", result=None)
+            self._save(updated, Event(task.id, human, "interrupted"), revision)
+            return updated
+
+    def list_tasks(self, actor=None, limit=100):
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Invalid list limit")
+        with self._lock:
+            if self._task_store is not None:
+                return self._task_store.list_tasks(actor, limit)
+            return tuple({"id":t.id,"sender":t.sender,"recipient":t.recipient,
+                          "permission":t.permission,"state":t.state}
+                         for t in reversed(self._tasks.values())
+                         if actor is None or actor in (t.sender,t.recipient))[:limit]
+
     def transition(self, task_id, actor, action, *, approved_by=None, result=None):
         with self._lock:
             if self._task_store is not None:

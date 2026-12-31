@@ -19,13 +19,34 @@ class MockModel:
         return "Simulated response"
 
 class OllamaModel:
-    def __init__(self, model, timeout=30):
+    def __init__(self, model, timeout=30, *, port=11434):
         if not isinstance(model, str) or not model.strip() or len(model) > 128:
             raise ValueError("Invalid model")
         if type(timeout) is not int or not 1 <= timeout <= 120:
             raise ValueError("Invalid timeout")
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError("Invalid local port")
         self.model = model
         self.timeout = timeout
+        self._base = f"http://127.0.0.1:{port}"
+    
+    def _request(self, path, body=None):
+        req = urllib.request.Request(self._base + path, data=body,
+                                     headers={"Content-Type": "application/json"}, method="POST" if body is not None else "GET")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+        with opener.open(req, timeout=self.timeout) as response:
+            raw = response.read(1048577)
+        if len(raw) > 1048576:
+            raise ValueError("Response too large")
+        return json.loads(raw)
+
+    def check_installed(self):
+        """Read-only inventory check. Does not pull or run a model."""
+        data = self._request("/api/tags")
+        if not isinstance(data,dict) or not isinstance(data.get("models"),list):
+            raise ValueError("Invalid model inventory")
+        return any(isinstance(row,dict) and self.model in (row.get("name"),row.get("model"))
+                   for row in data["models"])
 
     def generate(self, prompt):
         return self.generate_with_usage(prompt).text
@@ -35,14 +56,7 @@ class OllamaModel:
             raise ValueError("Invalid prompt")
         body = json.dumps({"model": self.model, "prompt": prompt, "stream": False,
                            "options": {"num_predict": 512}}).encode()
-        req = urllib.request.Request("http://127.0.0.1:11434/api/generate", data=body,
-                                     headers={"Content-Type": "application/json"}, method="POST")
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-        with opener.open(req, timeout=self.timeout) as response:
-            raw = response.read(1048577)
-        if len(raw) > 1048576:
-            raise ValueError("Response too large")
-        data = json.loads(raw)
+        data = self._request("/api/generate", body)
         if not isinstance(data, dict) or data.get("done") is not True or not isinstance(data.get("response"), str):
             raise ValueError("Invalid model response")
         counts = (data.get("prompt_eval_count"), data.get("eval_count"))

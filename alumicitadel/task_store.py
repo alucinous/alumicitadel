@@ -39,6 +39,20 @@ class TaskStore:
             raise KeyError(task_id)
         return Task(**json.loads(row[0])), row[1]
 
+    def list_tasks(self, actor, limit):
+        # Return only small metadata; do not load result bodies into the response.
+        query = """SELECT id, json_extract(body,'$.sender'), json_extract(body,'$.recipient'),
+                          json_extract(body,'$.permission'), json_extract(body,'$.state')
+                   FROM tasks"""
+        params = ()
+        if actor is not None:
+            query += " WHERE json_extract(body,'$.sender')=? OR json_extract(body,'$.recipient')=?"
+            params = (actor, actor)
+        query += " ORDER BY rowid DESC LIMIT ?"
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute(query, (*params,limit)).fetchall()
+        return tuple(dict(zip(("id","sender","recipient","permission","state"),row)) for row in rows)
+
     def append_event(self, event):
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("INSERT INTO task_events(task_id, actor, action) VALUES (?, ?, ?)",
@@ -47,3 +61,4 @@ class TaskStore:
     def read_events(self, task_id):
         with closing(sqlite3.connect(self.path)) as db:
             return db.execute("SELECT actor, action FROM task_events WHERE task_id=? ORDER BY seq", (task_id,)).fetchall()
+

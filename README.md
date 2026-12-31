@@ -28,13 +28,13 @@ The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and
 | Component | Current capability |
 |---|---|
 | Organization | Validated hierarchies, explicit direct delegation and immutable edits |
-| Tasks | Authenticated submission, independent approval, state transitions, persisted results and events |
+| Tasks | Authenticated submission, independent approval, persisted results, scoped listing and supervised interrupted-task recovery |
 | Execution | Per-agent model routing; approved tasks only; text output, never automatic tool execution |
 | Budget | SQLite reservations and provider-reported usage when available; estimated otherwise |
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
 | Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
-| Process separation | Fixed mock worker with timeout, temporary working directory and reduced environment; **not an OS sandbox** |
+| Process separation | Fixed mock subprocess; optional restricted Docker mock worker (command contract tested, live engine pending) |
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
 
@@ -77,8 +77,8 @@ See [runtime operational notes](docs/runtime.md) before deploying. The example d
 
 ## Roadmap
 
-- Validate real local inference, improve token budgeting and recover interrupted tasks safely.
-- Establish an enforced OS-level isolation boundary before introducing untrusted workers or plugins.
+- Validate real local inference, improve token budgeting and extend supervised recovery.
+- Validate the optional Docker worker on a real engine and design production isolation before introducing untrusted workers or plugins.
 - Expand the initial offline evidence matching and approved deterministic skills; add safe source retrieval only after an isolation and provenance design.
 - Expand the local API, validate n8n integration and build an organizational editor UI.
 - Prepare an installable preview release with usage guides and contribution examples.
