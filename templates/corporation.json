@@ -1,0 +1,28 @@
+{
+  "agents": [
+    {
+      "id": "leader",
+      "role": "CEO",
+      "manager": null,
+      "permissions": [
+        "research"
+      ]
+    },
+    {
+      "id": "supervisor",
+      "role": "Manager",
+      "manager": "leader",
+      "permissions": [
+        "research"
+      ]
+    },
+    {
+      "id": "specialist",
+      "role": "Analyst",
+      "manager": "supervisor",
+      "permissions": [
+        "research"
+      ]
+    }
+  ]
+}
