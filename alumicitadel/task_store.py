@@ -38,3 +38,12 @@ class TaskStore:
         if row is None:
             raise KeyError(task_id)
         return Task(**json.loads(row[0])), row[1]
+
+    def append_event(self, event):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT INTO task_events(task_id, actor, action) VALUES (?, ?, ?)",
+                       (event.task_id, event.actor, event.action))
+
+    def read_events(self, task_id):
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute("SELECT actor, action FROM task_events WHERE task_id=? ORDER BY seq", (task_id,)).fetchall()
