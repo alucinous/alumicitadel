@@ -1,15 +1,23 @@
 """Offline evidence matching against supplied source text, not fact checking."""
+import hashlib
 import json
 import re
 
 _ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_SHA = re.compile(r"[a-f0-9]{64}")
+
+def _unique(pairs):
+    result=dict(pairs)
+    if len(result)!=len(pairs):
+        raise ValueError("Duplicate JSON key")
+    return result
 
 def verify_evidence(payload):
     """Return a JSON report. A match proves only literal presence in supplied text."""
     if not isinstance(payload, str) or not 1 <= len(payload) <= 16384:
         raise ValueError("Invalid evidence payload")
     try:
-        data = json.loads(payload)
+        data = json.loads(payload,object_pairs_hook=_unique)
     except (ValueError, RecursionError) as exc:
         raise ValueError("Invalid JSON") from exc
     if not isinstance(data, dict) or set(data) != {"sources","evidence"}:
@@ -20,14 +28,24 @@ def verify_evidence(payload):
     if not isinstance(evidence,list) or not 1 <= len(evidence) <= 32:
         raise ValueError("Expected 1 to 32 evidence items")
     index = {}
+    manifest = []
     for source in sources:
-        if not isinstance(source,dict) or set(source) != {"id","text"}:
+        if not isinstance(source,dict) or not {"id","text"} <= set(source) <= {"id","text","origin","expected_sha256"}:
             raise ValueError("Invalid source")
         sid, content = source["id"], source["text"]
         if not isinstance(sid,str) or not _ID.fullmatch(sid) or sid in index:
             raise ValueError("Invalid or duplicate source ID")
         if not isinstance(content,str) or not content.strip() or len(content)>12000:
             raise ValueError("Invalid source text")
+        origin=source.get("origin")
+        if "origin" in source and (not isinstance(origin,str) or not origin.strip() or len(origin)>2048):
+            raise ValueError("Invalid supplied origin")
+        digest=hashlib.sha256(content.encode("utf-8")).hexdigest()
+        expected=source.get("expected_sha256")
+        if "expected_sha256" in source and (not isinstance(expected,str) or not _SHA.fullmatch(expected) or digest!=expected):
+            raise ValueError("Source digest mismatch or invalid digest")
+        manifest.append({"id":sid,"sha256":digest,"provided_origin":origin,
+                         "provided_digest_matched":expected is not None})
         index[sid] = content
     if sum(map(len,index.values())) > 12000:
         raise ValueError("Source text limit exceeded")
@@ -46,4 +64,4 @@ def verify_evidence(payload):
                         "reason":"literal_match" if offset>=0 else ("quote_not_found" if sid in index else "unknown_source")})
     return json.dumps({"all_matched":all(row["matched"] for row in results),
                        "requires_human_review":True,"source_authenticity_verified":False,
-                       "claims_verified":False,"results":results},ensure_ascii=False)
+                       "claims_verified":False,"sources":manifest,"results":results},ensure_ascii=False)

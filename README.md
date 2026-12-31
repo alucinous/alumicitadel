@@ -21,7 +21,7 @@ To explicitly try an already installed Ollama model on your own machine:
 python -m alumicitadel.demo --ollama qwen2.5:3b
 ```
 
-The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; automated tests mock the HTTP response and do not prove real inference.
+The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; automated tests use a synthetic loopback HTTP server and do not prove real inference.
 
 ## Local dashboard
 
@@ -33,7 +33,7 @@ python -m alumicitadel.host --db citadel-demo.sqlite3
 
 Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization and reviewer-only model budget. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
-Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. A live n8n import/run, real Ollama inference and real Docker container validation remain separate environment checks.
+Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. Live n8n import/run and real Ollama inference remain separate environment checks. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53040809364) passed; Windows Docker validation remains pending.
 
 ## Features
 
@@ -46,7 +46,7 @@ Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the 
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
 | Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
-| Process separation | Fixed mock subprocess; optional restricted Docker mock worker (command contract tested, live engine pending) |
+| Process separation | Fixed mock subprocess; optional restricted Docker mock worker (actual Linux CI run passed) |
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
 | Dashboard | Experimental local web panel for scoped tasks, organization, review, execution and budget |
 | n8n | Three inactive manual workflow examples with separate credentials; live import pending |
@@ -87,14 +87,14 @@ runtime.executor.run(analyst, task.id)
 print(runtime.gateway.get(lead, task.id).result)
 ```
 
-See [runtime operational notes](docs/runtime.md) before deploying. The example deliberately uses a mock. Never expose the provisioner, router, SQLite database or internal Python objects to untrusted code. All database records are plaintext; no real secrets or sensitive information should be placed in demo databases.
+See [runtime operational notes](docs/runtime.md) before deploying and the [release checklist](docs/release-checklist.md) for validation status. The example deliberately uses a mock. Never expose the provisioner, router, SQLite database or internal Python objects to untrusted code. All database records are plaintext; no real secrets or sensitive information should be placed in demo databases.
 
 ## Roadmap
 
 - Validate real local inference, improve token budgeting and extend supervised recovery.
-- Validate the optional Docker worker on a real engine and design production isolation before introducing untrusted workers or plugins.
+- Extend Docker validation to Windows and design production isolation before introducing untrusted workers or plugins.
 - Expand the initial offline evidence matching and approved deterministic skills; add safe source retrieval only after an isolation and provenance design.
-- Validate the local dashboard in browsers and n8n in a live instance; extend the dashboard into a configurable organizational editor.
+- Expand browser coverage and validate n8n in a live instance; extend the dashboard into a configurable organizational editor.
 - Prepare an installable preview release with usage guides and contribution examples.
 
 ## Português

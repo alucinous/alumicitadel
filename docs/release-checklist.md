@@ -1,0 +1,22 @@
+# Development preview release checklist
+
+Use an explicit release tag only after reviewing the selected commit. Do not mark this checklist complete merely because local mock tests pass.
+
+## Reproducible checks
+
+- Run `python -m unittest discover -s tests -v`; check all four Windows/Linux Python CI jobs.
+- Build and install the wheel in an isolated environment. Confirm `python -m alumicitadel.demo` works and the packaged web assets load.
+- Run the optional **Integration smoke** workflow for the actual Docker fixed-worker and Chrome browser checks; inspect job results and the screenshot if available.
+- Review changes for plaintext credentials, personal data, unintended files, broad permissions and accidental external calls.
+- Confirm README quick start, runtime notes, support expectations, license, and changelog are accurate.
+
+## Separate operator environment checks
+
+- Use `python -m alumicitadel.demo --ollama-check qwen2.5:3b` before trying local inference. Review the real output and token counts; do not download models or select remote providers automatically.
+- Use the installed dashboard, submit with lead, confirm an independent reviewer approves and the worker executes.
+- Import the inactive n8n sample workflows in a compatible same-namespace instance; verify denial before approval and normal execution afterward. Do not expose the loopback API or reuse human credentials in automated workflows.
+- If Docker is used on Windows, verify the local Linux-container endpoint and installed trusted Python image. Do not treat the restricted fixed mock as a sandbox for arbitrary plugins.
+
+## Publication
+
+Choose the preview version, create a matching Git tag and GitHub prerelease only after review, include known gaps and instructions, and attach only verified artifacts if desired. No claim of production security, verified facts, actual external adoption or sponsorship-program eligibility. Preserve real test evidence and avoid artificial engagement.
