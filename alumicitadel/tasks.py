@@ -1,4 +1,4 @@
-"""In-memory task lifecycle. Caller must authenticate actor IDs externally."""
+"""Task lifecycle with optional transactional persistence. Caller must authenticate actor IDs externally."""
 from dataclasses import dataclass, replace
 from uuid import uuid4
 from threading import RLock
@@ -19,8 +19,11 @@ class Event:
     action: str
 
 class TaskManager:
-    def __init__(self, organization, audit_store=None):
+    def __init__(self, organization, audit_store=None, task_store=None):
+        if audit_store is not None and task_store is not None:
+            raise ValueError("Choose one audit backend")
         self.organization = organization
+        self._task_store = task_store
         self._audit_store = audit_store
         self._tasks = {}
         self._events = []
@@ -29,7 +32,23 @@ class TaskManager:
     def _record(self, event):
         if self._audit_store is not None:
             self._audit_store.append(event)
+        if self._task_store is not None:
+            self._task_store.append_event(event)
         self._events.append(event)
+
+    def _save(self, task, event, revision=None):
+        if self._task_store is not None:
+            self._task_store.save(task, event, revision)
+            self._events.append(event)
+        else:
+            self._record(event)
+        self._tasks[task.id] = task
+
+    def get(self, task_id):
+        with self._lock:
+            if self._task_store is not None:
+                return self._task_store.load(task_id)[0]
+            return self._tasks[task_id]
 
     @property
     def events(self):
@@ -43,13 +62,15 @@ class TaskManager:
             if not isinstance(description, str) or not description.strip():
                 raise ValueError("Description required")
             task = Task(uuid4().hex, sender, recipient, permission, description)
-            self._record(Event(task.id, sender, "submitted"))
-            self._tasks[task.id] = task
+            self._save(task, Event(task.id, sender, "submitted"))
             return task
 
     def transition(self, task_id, actor, action):
         with self._lock:
-            task = self._tasks[task_id]
+            if self._task_store is not None:
+                task, revision = self._task_store.load(task_id)
+            else:
+                task, revision = self._tasks[task_id], None
             rules = {
                 ("pending", "approve"): (task.sender, "approved"),
                 ("pending", "reject"): (task.sender, "rejected"),
@@ -67,6 +88,5 @@ class TaskManager:
                 self._record(Event(task.id, actor, "denied"))
                 raise PermissionError("Delegation denied")
             updated = replace(task, state=rule[1])
-            self._record(Event(task.id, actor, action))
-            self._tasks[task.id] = updated
+            self._save(updated, Event(task.id, actor, action), revision)
             return updated
