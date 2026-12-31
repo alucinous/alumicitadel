@@ -44,3 +44,13 @@ Delegation requires a direct reporting relationship and explicit permission for 
 Framework de código aberto para organizar equipes de agentes de IA. A versão inicial valida hierarquias e permissões de delegação. Inclui gerenciamento de estados de tarefas em memória, mas ainda não executa ferramentas nem realiza chamadas a modelos. Os cinco exemplos JSON podem ser personalizados.
 
 Contributions and feedback are welcome. MIT license.
+
+## Security and messaging (experimental)
+
+Use `Provisioner` to issue sessions for registered agents and separately configured human identities. Route task operations through `TaskGateway`, and configure a persistent security audit. `Mailbox` requires explicit `message` permission on both ends of a direct reporting relationship. Messages are bounded, in-memory text, and are removed on receipt.
+
+**Trust boundary:** these Python objects are not a sandbox. Only trusted host code may access the manager, session issuer, database and provisioner. Do not execute untrusted agent code in the same process. OS-level isolation, durable messaging and production authentication are not implemented.
+
+## Segurança e comunicação (experimental)
+
+Use o Provisioner para emitir sessões de identidades cadastradas e o TaskGateway para operações autenticadas. A comunicação exige permissão explícita message e vínculo hierárquico direto. A caixa de mensagens é temporária e limitada. Os componentes internos devem permanecer sob controle do processo confiável; não constituem isolamento de código não confiável.
