@@ -1,60 +1,88 @@
 # AlumiCitadel
 
-**Build. Organize. Orchestrate.**
+Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-Local-first, open-source multi-agent orchestration framework with customizable organizational hierarchies.
-
-## Status
-
-Early development (0.1.0.dev0). The current core validates organization trees and checks direct delegation permissions. An in-memory task manager supports approval, rejection, start, completion and failure transitions with event records. It does not yet execute tools, authenticate actors, call AI models, persist memory, or provide a security sandbox.
+**Development preview — not production-ready.** Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
-
-Requires Python 3.11+. No runtime dependencies.
 
 ```bash
 git clone https://github.com/alucinous/alumicitadel.git
 cd alumicitadel
 python -m unittest discover -s tests -v
+python -m alumicitadel.demo
 ```
+
+The demo creates a temporary SQLite database, provisions three local identities, delegates a task, obtains independent human approval (simulated by trusted demo code), invokes a mock worker in a separate process, records the result, acknowledges a message and reads approved memory. No network connection or model download is required.
+
+To explicitly try an already installed Ollama model on your own machine:
+
+```bash
+python -m alumicitadel.demo --ollama qwen2.5:3b
+```
+
+The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; automated tests mock the HTTP response and do not prove real inference.
+
+## Features
+
+| Component | Current capability |
+|---|---|
+| Organization | Validated hierarchies, explicit direct delegation and immutable edits |
+| Tasks | Authenticated submission, independent approval, state transitions, persisted results and events |
+| Execution | Per-agent model routing; approved tasks only; text output, never automatic tool execution |
+| Budget | SQLite reservations and provider-reported usage when available; estimated otherwise |
+| Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
+| Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
+| Process separation | Fixed mock worker with timeout, temporary working directory and reduced environment; **not an OS sandbox** |
+| CI | Linux and Windows; Python 3.11 and 3.12 |
+
+## Integrate the trusted runtime
 
 ```python
-import json
-from pathlib import Path
-from alumicitadel import Organization
+from alumicitadel import Agent, Organization
+from alumicitadel.models import MockModel
+from alumicitadel.runtime import SecureRuntime
 
-org = Organization.from_dict(json.loads(Path("templates/corporation.json").read_text()))
-print(org.can_delegate("leader", "supervisor", "research"))
+org = Organization([
+    Agent("lead", "Lead", permissions={"research"}),
+    Agent("analyst", "Analyst", "lead", {"research"}),
+])
+runtime = SecureRuntime(
+    org, "example.sqlite3",
+    grants={
+        "lead": {"task.submit", "task.read"},
+        "analyst": {"task.execute"},
+        "reviewer": {"task.approve"},
+    },
+    human_ids={"reviewer"},
+    models={"mock": MockModel()},
+    assignments={"analyst": "mock"},
+    budget=8192,
+)
+
+# Only trusted host code issues sessions.
+lead = runtime.provisioner.issue_agent("lead")
+analyst = runtime.provisioner.issue_agent("analyst")
+reviewer = runtime.provisioner.issue_human("reviewer")
+
+task = runtime.gateway.submit(lead, "analyst", "research", "Review the proposal")
+runtime.gateway.transition(reviewer, task.id, "approve")
+runtime.executor.run(analyst, task.id)
+print(runtime.gateway.get(lead, task.id).result)
 ```
 
-Five example organizations: monarchy, corporation, sports club, research lab and game studio.
-
-Delegation requires a direct reporting relationship and explicit permission for both agents. This is a policy primitive, not an authentication or execution boundary.
+See [runtime operational notes](docs/runtime.md) before deploying. The example deliberately uses a mock. Never expose the provisioner, router, SQLite database or internal Python objects to untrusted code. All database records are plaintext; no real secrets or sensitive information should be placed in demo databases.
 
 ## Roadmap
 
-- Persistent task lifecycle and audit events
-- Human approval and tool authorization
-- Local model adapters and optional external providers
-- SQLite memory and organizational editor
-- n8n integration
+- Validate real local inference, improve token budgeting and recover interrupted tasks safely.
+- Establish an enforced OS-level isolation boundary before introducing untrusted workers or plugins.
+- Add a bounded evidence verification and approved skills layer.
+- Add a local service API, n8n integration and an organizational editor UI.
+- Prepare an installable preview release with usage guides and contribution examples.
 
 ## Português
 
-Framework de código aberto para organizar equipes de agentes de IA. A versão inicial valida hierarquias e permissões de delegação. Inclui gerenciamento de estados de tarefas em memória, mas ainda não executa ferramentas nem realiza chamadas a modelos. Os cinco exemplos JSON podem ser personalizados.
+Framework de código aberto para organizar e supervisionar equipes de agentes de IA. Suporta hierarquias personalizáveis, autenticação local, aprovação humana, roteamento de modelos, orçamento persistente, mensagens com confirmação e memória individual/compartilhada. Execute `python -m alumicitadel.demo` para experimentar sem APIs externas. O projeto ainda é experimental; não constitui uma barreira de segurança para código não confiável.
 
-Contributions and feedback are welcome. MIT license.
-
-## Security and messaging (experimental)
-
-Use `Provisioner` to issue sessions for registered agents and separately configured human identities. Route task operations through `TaskGateway`, and configure a persistent security audit. `Mailbox` requires explicit `message` permission on both ends of a direct reporting relationship. Messages are bounded, in-memory text, and are removed on receipt.
-
-**Trust boundary:** these Python objects are not a sandbox. Only trusted host code may access the manager, session issuer, database and provisioner. Do not execute untrusted agent code in the same process. OS-level isolation, durable messaging and production authentication are not implemented.
-
-## Segurança e comunicação (experimental)
-
-Use o Provisioner para emitir sessões de identidades cadastradas e o TaskGateway para operações autenticadas. A comunicação exige permissão explícita message e vínculo hierárquico direto. A caixa de mensagens é temporária e limitada. Os componentes internos devem permanecer sob controle do processo confiável; não constituem isolamento de código não confiável.
-
-## Experimental model execution and storage
-
-The ModelRouter assigns trusted adapters to agent IDs and reserves a process-local estimated budget before requests. Executor requires an approved task and authenticated gateway transitions; model output is text only. DurableMailbox persists messages in SQLite with destructive receipt. Memory supports human-approved private and shared records with explicit read permission. ProcessMockModel runs a fixed trusted mock in a separate Python process, not a security sandbox. These modules are experimental and are not all wired into SecureRuntime. Real Ollama inference, provider token accounting, durable budgets, reliable message acknowledgement and OS-level sandboxing remain pending.
+Contributions and feedback are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). MIT license.

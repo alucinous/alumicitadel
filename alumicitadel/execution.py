@@ -1,21 +1,18 @@
-"""Supervised text-only execution through authenticated task transitions."""
+"""Supervised text inference. Once authorized, trusted host finalizes the task."""
 class Executor:
     def __init__(self, manager, gateway, sessions, router):
         self._manager = manager
         self._gateway = gateway
-        self._sessions = sessions
         self._router = router
 
     def run(self, token, task_id):
-        principal = self._sessions.authenticate(token)
-        task = self._manager.get(task_id)
-        self._gateway.transition(token, task_id, "start")
+        principal, task = self._gateway._start_execution(token, task_id)
         try:
             result = self._router.generate(principal.id, task.description)
             if not isinstance(result, str):
                 raise ValueError("Expected text")
         except Exception:
-            self._gateway.transition(token, task_id, "fail")
+            self._manager.transition(task_id, principal.id, "fail")
             raise
-        self._gateway.transition(token, task_id, "complete")
+        self._manager.transition(task_id, principal.id, "complete", result=result)
         return result

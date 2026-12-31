@@ -11,6 +11,7 @@ class Task:
     permission: str
     description: str
     state: str = "pending"
+    result: str | None = None
 
 @dataclass(frozen=True)
 class Event:
@@ -59,13 +60,13 @@ class TaskManager:
         with self._lock:
             if not self.organization.can_delegate(sender, recipient, permission):
                 raise PermissionError("Delegation denied")
-            if not isinstance(description, str) or not description.strip():
+            if not isinstance(description, str) or not description.strip() or len(description) > 16384:
                 raise ValueError("Description required")
             task = Task(uuid4().hex, sender, recipient, permission, description)
             self._save(task, Event(task.id, sender, "submitted"))
             return task
 
-    def transition(self, task_id, actor, action, *, approved_by=None):
+    def transition(self, task_id, actor, action, *, approved_by=None, result=None):
         with self._lock:
             if self._task_store is not None:
                 task, revision = self._task_store.load(task_id)
@@ -89,6 +90,9 @@ class TaskManager:
             ):
                 self._record(Event(task.id, actor, "denied"))
                 raise PermissionError("Delegation denied")
-            updated = replace(task, state=rule[1])
+            if result is not None and (action != "complete" or not isinstance(result, str) or len(result.encode("utf-8")) > 1048576):
+                raise ValueError("Invalid result")
+            updated = replace(task, state=rule[1], result=result)
             self._save(updated, Event(task.id, approved_by if approved_by is not None else actor, action), revision)
             return updated
+

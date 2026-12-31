@@ -1,21 +1,39 @@
 """Trusted host composition; not an operating-system sandbox."""
 from .auth import Sessions
 from .audit import AuditStore
+from .budget import BudgetLedger
+from .durable_mail import DurableMailbox
+from .execution import Executor
 from .gateway import TaskGateway
+from .memory import Memory
 from .policy import Policy
 from .provisioning import Provisioner
+from .router import ModelRouter
 from .tasks import TaskManager
 from .task_store import TaskStore
 
 class SecureRuntime:
-    """Host-only object. Expose only authenticated gateway operations to clients."""
-    def __init__(self, organization, database, grants, human_ids):
+    """Host-only object. Expose only authenticated operations to clients."""
+    def __init__(self, organization, database, grants, human_ids, *,
+                 models=None, assignments=None, budget=8192):
         if grants is None:
             raise ValueError("Explicit grants required")
+        if (models is None) != (assignments is None):
+            raise ValueError("Models and assignments must be configured together")
+        if assignments is not None and any(agent not in organization.agents for agent in assignments):
+            raise ValueError("Unknown agent assignment")
         humans = frozenset(human_ids)
         sessions = Sessions()
+        policy = Policy(grants)
         self.provisioner = Provisioner(organization, sessions, humans)
-        self.gateway = TaskGateway(
-            TaskManager(organization, task_store=TaskStore(database)),
-            sessions, humans, security_audit=AuditStore(database),
-            policy=Policy(grants))
+        manager = TaskManager(organization, task_store=TaskStore(database))
+        self.gateway = TaskGateway(manager, sessions, humans, security_audit=AuditStore(database),
+                                   policy=policy, managed_execution=models is not None)
+        self.mail = DurableMailbox(database, organization, sessions, policy=policy)
+        self.memory = Memory(database, sessions, humans, organization, policy=policy)
+        self.executor = None
+        self.budget = None
+        if models is not None:
+            self.budget = BudgetLedger(database, budget)
+            router = ModelRouter(models, assignments, budget, ledger=self.budget)
+            self.executor = Executor(manager, self.gateway, sessions, router)

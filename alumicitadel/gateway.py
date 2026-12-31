@@ -2,12 +2,13 @@
 from .tasks import Event
 
 class TaskGateway:
-    def __init__(self, manager, sessions, approvers, security_audit=None, policy=None):
+    def __init__(self, manager, sessions, approvers, security_audit=None, policy=None, *, managed_execution=False):
         self._manager = manager
         self._sessions = sessions
         self._approvers = frozenset(approvers)
         self._security_audit = security_audit
         self._policy = policy
+        self._managed_execution = managed_execution
 
     def _deny(self, actor, reason):
         if self._security_audit is not None:
@@ -37,10 +38,35 @@ class TaskGateway:
         except PermissionError:
             self._deny(principal.id, "submission_denied")
 
+    def get(self, token, task_id):
+        principal = self._authenticate(token)
+        self._require(principal, "task.read")
+        task = self._get_for_actor(principal, task_id)
+        if not ((principal.kind == "agent" and principal.id in (task.sender, task.recipient)) or
+                (principal.kind == "human" and principal.id in self._approvers)):
+            self._deny(principal.id, "task_read_denied")
+        return task
+
+    def _get_for_actor(self, principal, task_id):
+        try:
+            return self._manager.get(task_id)
+        except KeyError:
+            self._deny(principal.id, "transition_denied")
+
+    def _start_execution(self, token, task_id):
+        principal = self._authenticate(token)
+        self._require(principal, "task.execute")
+        task = self._get_for_actor(principal, task_id)
+        if principal.kind != "agent" or principal.id != task.recipient:
+            self._deny(principal.id, "execution_denied")
+        return principal, self._manager.transition(task_id, principal.id, "start")
+
     def transition(self, token, task_id, action):
         principal = self._authenticate(token)
         if action not in ('approve', 'reject', 'start', 'complete', 'fail'):
             self._deny(principal.id, 'transition_denied')
+        if self._managed_execution and action in ('start', 'complete', 'fail'):
+            self._deny(principal.id, 'managed_execution_required')
         self._require(principal, 'task.' + action)
         try:
             task = self._manager.get(task_id)
@@ -56,3 +82,4 @@ class TaskGateway:
             return self._manager.transition(task_id, principal.id, action)
         except PermissionError:
             self._deny(principal.id, "transition_denied")
+
