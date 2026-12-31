@@ -1,0 +1,32 @@
+"""Persistent scoped memory with explicit trusted-human approval of writes."""
+import sqlite3
+from contextlib import closing
+
+class Memory:
+    def __init__(self, path, sessions, approvers, organization):
+        self._path = str(path)
+        if self._path == ":memory:":
+            raise ValueError("Persistent path required")
+        self._sessions = sessions
+        self._approvers = frozenset(approvers)
+        self._org = organization
+        with closing(sqlite3.connect(self._path)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, owner TEXT, body TEXT NOT NULL, approver TEXT NOT NULL)")
+
+    def write(self, token, owner, body):
+        p = self._sessions.authenticate(token)
+        if p.kind != "human" or p.id not in self._approvers or p.id in self._org.agents:
+            raise PermissionError("Human approval required")
+        if owner is not None and owner not in self._org.agents:
+            raise ValueError("Unknown owner")
+        if not isinstance(body, str) or not body.strip() or len(body) > 8192:
+            raise ValueError("Invalid memory")
+        with closing(sqlite3.connect(self._path)) as db, db:
+            db.execute("INSERT INTO memories(owner,body,approver) VALUES (?,?,?)", (owner,body,p.id))
+
+    def read(self, token):
+        p = self._sessions.authenticate(token)
+        if p.kind != "agent" or p.id not in self._org.agents or "memory.read" not in self._org.agents[p.id].permissions:
+            raise PermissionError("Memory denied")
+        with closing(sqlite3.connect(self._path)) as db:
+            return db.execute("SELECT owner,body FROM memories WHERE owner IS NULL OR owner=? ORDER BY id DESC LIMIT 100", (p.id,)).fetchall()
