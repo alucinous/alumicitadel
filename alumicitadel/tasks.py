@@ -65,7 +65,7 @@ class TaskManager:
             self._save(task, Event(task.id, sender, "submitted"))
             return task
 
-    def transition(self, task_id, actor, action):
+    def transition(self, task_id, actor, action, *, approved_by=None):
         with self._lock:
             if self._task_store is not None:
                 task, revision = self._task_store.load(task_id)
@@ -78,6 +78,8 @@ class TaskManager:
                 ("running", "complete"): (task.recipient, "completed"),
                 ("running", "fail"): (task.recipient, "failed"),
             }
+            if approved_by is not None and (action not in ('approve', 'reject') or not isinstance(approved_by, str) or not approved_by.strip() or approved_by in (task.sender, task.recipient)):
+                raise PermissionError('Invalid independent approver')
             rule = rules.get((task.state, action))
             if rule is None or actor != rule[0]:
                 self._record(Event(task.id, actor, "denied"))
@@ -88,5 +90,5 @@ class TaskManager:
                 self._record(Event(task.id, actor, "denied"))
                 raise PermissionError("Delegation denied")
             updated = replace(task, state=rule[1])
-            self._save(updated, Event(task.id, actor, action), revision)
+            self._save(updated, Event(task.id, approved_by if approved_by is not None else actor, action), revision)
             return updated
