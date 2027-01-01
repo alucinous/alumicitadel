@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0b1 — experimental Beta candidate (unreleased)
+
+- Accept bounded, unreflected query strings only on the static dashboard entry GET; preserve exact matching for assets and API routes.
+- Add regression coverage for query handling, route boundaries and origin checks.
+- Include candidate notes and explicit release gates. No release tag or registry upload is created by candidate builds.
+- Retain the independent disposable n8n workflow smoke harness from the preceding development preview.
+
 ## 0.1.0a2.dev3 — unreleased development preview
 
 - Improve semantic heading order, named agent-specific controls, keyboard navigation, keyboard-scrollable details, visible focus and mobile control targets.

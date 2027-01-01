@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** The [published 0.1.0a1 alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) has been preserved; main now targets the next development preview (`0.1.0a2.dev3`). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** The [published 0.1.0a1 alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) has been preserved; this source targets the first experimental Beta candidate (`0.1.0b1`). A candidate build is not a published release. See the [candidate notes](docs/release-notes/0.1.0b1.md). Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 
@@ -68,7 +68,7 @@ python -m alumicitadel.host --db citadel-demo.sqlite3
 
 Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, bounded resource samples and operational history. Agents can send/acknowledge direct messages and attach independently reviewed follow-ups to eligible parent tasks. Independent reviewers can load presets, add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. In the development preview, create a separate workspace with `python -m alumicitadel init new-workspace --organization organization-draft.json` and then `python -m alumicitadel serve new-workspace`. For the published alpha, use the dedicated host database option documented in its operator guide. Reviewers can also validate and export a runtime profile for the saved organization draft, including a backend, global budget, optional per-agent limits and local model overrides. Activate only in a new compatible workspace using `serve --profile runtime-profile.json`; subsequent starts require the same profile. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
-Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53079627602) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53079627634) passed; Windows Docker validation remains pending.
+Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53079627602) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. These historical CI results do not establish validation on other deployments or for a later candidate. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53079627634) passed; Cross-platform operator acceptance remains separate from CI.
 
 ## Examples and interface
 

@@ -94,7 +94,10 @@ def create_server(runtime, port=0):
             assets = {"/":("index.html","text/html; charset=utf-8"),
                       "/dashboard.css":("dashboard.css","text/css; charset=utf-8"),
                       "/dashboard.js":("dashboard.js","text/javascript; charset=utf-8")}
-            asset = assets.get(self.path)
+            # Ignore bounded query strings on the public dashboard entry only.
+            # Asset and authenticated API routes retain exact path matching.
+            path = "/" if self.path.startswith("/?") and len(self.path) <= 2048 else self.path
+            asset = assets.get(path)
             if asset is None:
                 return self._reply(404,{"error":"not found"})
             name, content_type = asset

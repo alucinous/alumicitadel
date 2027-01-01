@@ -1,13 +1,13 @@
-# Security policy — experimental alpha
+# Security policy — experimental preview
 
 AlumiCitadel is a local-first supervised orchestration preview, **not** a
 production authentication system or a sandbox for arbitrary untrusted code.
-Use synthetic, non-sensitive data in the alpha and private workspace folders.
+Use synthetic, non-sensitive data in all experimental builds and private workspace folders.
 
 ## Supported version and scope
 
-The first alpha, 0.1.0a1, is a development preview, not a supported production
-deployment. Security fixes are applied to the current development branch.
+The published alpha and the first Beta candidate, 0.1.0b1, are experimental
+previews, not supported production deployments. Security fixes are applied to the current development branch.
 There is no security response SLA. Do not expose the loopback API publicly.
 
 ## Trust boundaries and controls
