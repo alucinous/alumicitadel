@@ -22,7 +22,7 @@ class DashboardTests(unittest.TestCase):
         self.addCleanup(self.thread.join,2)
         self.addCleanup(self.server.shutdown)
 
-    def request(self,path,token=None,data=None,origin=None):
+    def request(self,path,token=None,data=None,origin=None,*,empty_body=False):
         con=http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=10)
         try:
             headers={}
@@ -30,7 +30,7 @@ class DashboardTests(unittest.TestCase):
                 headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}
             if origin: headers["Origin"]=origin
             con.request("POST" if token is not None else "GET",path,
-                        body=json.dumps(data or {}) if token else None,headers=headers)
+                        body=b"" if empty_body else (json.dumps(data or {}) if token else None),headers=headers)
             response=con.getresponse()
             body=response.read()
             return response.status,dict(response.getheaders()),body
@@ -65,8 +65,11 @@ class DashboardTests(unittest.TestCase):
                         "/unknown?x=1", "/%3Fx=1"):
             self.assertEqual(self.request(invalid)[0], 404)
         self.assertEqual(self.request(query, origin="https://example.invalid")[0], 403)
-        self.assertEqual(self.post("/session?x=1", self.lead)[0], 404)
-        self.assertEqual(self.post(query, self.lead)[0], 404)
+        # Unknown routes are rejected before reading a body. A client that
+        # sends an unused body can race the early close on Windows, so verify
+        # exact routing with a body-free authenticated POST.
+        self.assertEqual(self.request("/session?x=1", self.lead, empty_body=True)[0], 404)
+        self.assertEqual(self.request(query, self.lead, empty_body=True)[0], 404)
         self.assertEqual(self.post("/session", self.lead)[0], 200)
 
     def test_dashboard_contract_with_independent_credentials(self):
