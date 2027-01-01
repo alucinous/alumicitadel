@@ -59,9 +59,9 @@
     </div>
   </section>
   <section id="memoryPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="memoryTitle">
-    <div class="sectionhead"><div><h2 id="memoryTitle">Memory search</h2><p>Search your visible shared and personal records. Lexical ranking, not semantic verification.</p></div></div>
+    <div class="sectionhead"><div><h2 id="memoryTitle">Memory search</h2><p>Search your visible shared and personal records. Relevance scores do not verify claims.</p></div></div>
     <form id="memorySearchForm">
-      <label>Search terms<input id="memoryQuery" required maxlength="512"></label><button type="submit">Search memory</button>
+      <label>Search terms<input id="memoryQuery" required maxlength="512"></label><label id="memoryModeLabel" hidden>Search method<select id="memoryMode" disabled><option value="lexical">Lexical (offline)</option><option value="semantic">Semantic (local Ollama)</option><option value="hybrid">Hybrid (local Ollama + lexical)</option></select></label><button type="submit">Search memory</button>
     </form>
     <div id="memoryMatches" aria-live="polite" class="eventlist"></div>
   </section>
@@ -99,6 +99,9 @@
         <div id="profileAdvanced" hidden>
           <label><input id="profileLowMemory" type="checkbox"> Opt in to task-specific local models and low-memory mode</label>
           <label id="profileRamLabel" hidden>Minimum available system RAM (MiB)<input id="profileRam" type="number" min="256" max="32768" step="1" value="2048"></label>
+          <label id="profileSemanticLabel" hidden><input id="profileSemantic" type="checkbox" disabled> Opt in to semantic memory for explicitly permitted execution agents</label>
+          <label id="profileEmbeddingLabel" hidden>Installed local embedding model tag<input id="profileEmbedding" maxlength="128" value="bge-m3:567m" disabled></label>
+          <p id="profileSemanticHint" hidden>Requires both memory.read and memory.semantic in the saved agent permissions, a trusted cloud-disabled Ollama daemon, and token allowance. Searches only 12 recent visible record previews; no automatic context injection.</p>
           <p>Low-memory mode requests sequential 2,048-token contexts and unloads each model; tasks are limited to 1,200 UTF-8 prompt bytes. No automatic fallback.</p>
         </div>
         <p>Optional limits are estimated accounting allowances, not hard provider-side token caps. Only agents with a manager can execute.</p>

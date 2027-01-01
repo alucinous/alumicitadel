@@ -56,3 +56,18 @@ class Memory:
         return {"method":"lexical sparse cosine; not semantic embeddings","candidate_count":len(rows),
                 "candidate_limit":100,"results":ranked,"requires_human_review":True,
                 "automatic_context_injection":False}
+
+
+    def semantic_search(self, token, query, limit, mode, *, retriever):
+        p = self._reader(token)
+        if (self._policy is None or "memory.semantic" not in self._org.agents[p.id].permissions
+                or self._org.agents[p.id].manager is None):
+            raise PermissionError("Semantic memory denied")
+        self._policy.require(p, "memory.semantic")
+        if retriever is None:
+            raise RuntimeError("Semantic memory disabled")
+        from .semantic import CANDIDATE_LIMIT
+        with closing(sqlite3.connect(self._path)) as db:
+            rows = db.execute("SELECT id,owner,body FROM memories WHERE owner IS NULL OR owner=? ORDER BY id DESC LIMIT ?",
+                              (p.id,CANDIDATE_LIMIT)).fetchall()
+        return retriever.search(p.id,query,rows,limit=limit,mode=mode)

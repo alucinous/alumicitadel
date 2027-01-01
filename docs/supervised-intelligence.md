@@ -73,7 +73,7 @@ in the database **before** ranking; reviewers cannot impersonate agents.
 No new memory is written and no memory is automatically injected into
 model prompts. Selected context can be supplied to a newly approved task.
 
-This is a dependency-free lexical retrieval/RAG foundation, **not**
+The original lexical search remains a dependency-free retrieval foundation, **not**
 learned semantic embeddings or a vector database. It does not infer
 synonyms, truth or contradiction. Semantic retrieval requires a separate
 local embedding-model evaluation and a reviewed data/compute policy.
@@ -110,5 +110,7 @@ Existing task, mail, budget and history sections are preserved.
 The six governance fixtures, local model audits and new regression tests
 run independently of real inference. Beta 2 is an experimental release;
 model quality mismatches remain explicit and do not promote a model.
-No registry publication, semantic embedding deployment, hosted API
+No registry publication, automatic semantic context injection, hosted API
 activation or independent production security certification is included.
+
+For explicitly enabled local semantic and hybrid memory retrieval in schema 3 development builds, see [Semantic memory](semantic-memory.md). The lexical-only path remains unchanged.

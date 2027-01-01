@@ -16,6 +16,7 @@ from .config import parse_organization
 from .profile import make_profile
 from .provisioning import Provisioner
 from .router import ModelRouter
+from .semantic import SemanticRetriever
 from .skills import SkillRegistry
 from .tasks import TaskManager
 from .task_store import TaskStore
@@ -23,7 +24,7 @@ from .task_store import TaskStore
 class SecureRuntime:
     """Host-only object. Expose only authenticated operations to clients."""
     def __init__(self, organization, database, grants, human_ids, *,
-                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False, agent_limits=None, task_routes=None, min_available_ram_mib=None):
+                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False, agent_limits=None, task_routes=None, min_available_ram_mib=None, semantic_embedder=None):
         if grants is None:
             raise ValueError("Explicit grants required")
         if (models is None) != (assignments is None):
@@ -40,6 +41,8 @@ class SecureRuntime:
                 not organization.can_delegate(organization.agents[agent].manager,agent,permission)
                 for agent,permission in task_routes):
                 raise ValueError("Task routing requires a delegable permission")
+        if semantic_embedder is not None and (models is None or min_available_ram_mib is None):
+            raise ValueError("Semantic memory requires managed local resource policy")
         humans = frozenset(human_ids)
         sessions = Sessions()
         policy = Policy(grants)
@@ -56,11 +59,17 @@ class SecureRuntime:
         self.executor = None
         self.budget = None
         self._router = None
+        self._semantic = None
         if models is not None:
             self.budget = BudgetLedger(database, budget, agent_limits=agent_limits)
             router = ModelRouter(models, assignments, budget, ledger=self.budget,task_routes=task_routes,min_available_ram_mib=min_available_ram_mib)
             self._router = router
+            if semantic_embedder is not None:
+                self._semantic = SemanticRetriever(semantic_embedder,router,self.budget)
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
+
+    def semantic_search(self, token, query, limit, mode):
+        return self.memory.semantic_search(token,query,limit,mode,retriever=self._semantic)
 
     def budget_status(self, token):
         principal = self.gateway._authenticate(token)

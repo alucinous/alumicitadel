@@ -56,6 +56,7 @@ def create_server(runtime, port=0):
         "/mail/peek": ({},lambda t,d: [asdict(x) for x in runtime.mail.peek(t)]),
         "/mail/ack": ({"delivery_id":_integer},lambda t,d: runtime.mail.acknowledge(t,**d)),
         "/memory/search": ({"query":_string,"limit":_integer},lambda t,d: runtime.memory.search(t,**d)),
+        "/memory/search/semantic": ({"query":_string,"limit":_integer,"mode":_string},lambda t,d: runtime.semantic_search(t,**d)),
         "/memory/read": ({},lambda t,d: runtime.memory.read(t)),
         "/memory/write": ({"owner":_owner,"body":_string},lambda t,d: runtime.memory.write(t,**d)),
     }

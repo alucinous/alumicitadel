@@ -124,7 +124,7 @@ def main():
                     switch("worker")
                     check("document.querySelector('#welcomeSteps').textContent.includes('Execute an approved task') && !document.querySelector('#welcomeSteps').textContent.includes('Configure an organization')")
                     check("document.querySelector('#mailList').textContent.includes('Synthetic status update')")
-                    check("!document.querySelector('#memoryPanel').hidden")
+                    check("!document.querySelector('#memoryPanel').hidden && document.querySelector('#memoryModeLabel').hidden")
                     js("document.querySelector('#memoryQuery').value='cafe';document.querySelector('#memorySearchForm').requestSubmit()")
                     check("document.querySelector('#memoryMatches').textContent.includes('Synthetic cafe record') && !document.querySelector('#memoryMatches').textContent.includes('private other')")
                     button("Acknowledge")
@@ -177,6 +177,13 @@ def main():
                     check("document.querySelector('#budgetContent').textContent.includes('Estimated token budget remaining')")
                     js("delete window.testProfile;document.querySelector('#profileLowMemory').checked=true;document.querySelector('#profileLowMemory').dispatchEvent(new Event('change'));document.querySelector('.profile-task-routes').value='research=synthetic-other';document.querySelector('#profileForm').requestSubmit()")
                     check("window.testProfile?.schema===2 && window.testProfile?.task_model_overrides.worker.research==='synthetic-other' && window.testProfile?.local_resource_policy.min_available_ram_mib===2048")
+                    js("delete window.testProfile")
+                    # Explicitly permit the new draft agent; export schema 3 without touching active host.
+                    js("[...document.querySelectorAll('#draftList button')].find(b=>b.textContent.includes('editor')).click();document.querySelector('#draftPermissions').value='research, memory.read, memory.semantic';document.querySelector('#draftAgentForm').requestSubmit()")
+                    button("Save validated draft")
+                    check("document.querySelector('#draftRevision').textContent==='Revision 2'")
+                    js("document.querySelector('#profileBackend').value='ollama';document.querySelector('#profileBackend').dispatchEvent(new Event('change'));document.querySelector('#profileModel').value='synthetic-local';document.querySelector('#profileLowMemory').checked=true;document.querySelector('#profileLowMemory').dispatchEvent(new Event('change'));document.querySelector('#profileSemantic').checked=true;document.querySelector('#profileSemantic').dispatchEvent(new Event('change'));document.querySelector('#profileForm').requestSubmit()")
+                    check("window.testProfile?.schema===3 && window.testProfile?.semantic_memory.embedding_model==='bge-m3:567m'")
                     js("delete window.testProfile")
 
                     check("!document.querySelector('#orgList').textContent.includes('editor')")

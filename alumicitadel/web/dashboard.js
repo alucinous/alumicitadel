@@ -27,7 +27,7 @@ function reset(message="",focus=true) {
   epoch++;requests.abort();requests=new AbortController();clearTimeout(expiryTimer);expiryTimer=null;sessionDeadline=0;
   token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];busy=false;
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
-  $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryMatches").replaceChildren();
+  $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryModeLabel").hidden=true;$("memoryMode").disabled=true;$("memoryMatches").replaceChildren();
   $("comparisonForm").hidden=true;$("comparisonResult").replaceChildren();$("compareFirst").replaceChildren();$("compareSecond").replaceChildren();
   $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
   $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
@@ -156,6 +156,7 @@ async function refresh(){
   }else usage.textContent="Reviewer access required.";
   const memoryEnabled=session.kind==="agent"&&allowed("memory.read");
   $("memoryPanel").hidden=!memoryEnabled;$("memoryNav").hidden=!memoryEnabled;
+  $("memoryModeLabel").hidden=!allowed("memory.semantic");$("memoryMode").disabled=!allowed("memory.semantic");
   if(!memoryEnabled)$("memoryMatches").replaceChildren();
   await refreshMail();
   await refreshMonitor();
@@ -334,6 +335,9 @@ function updateProfileBackend(){
   $("profileModelLabel").hidden=!ollama;$("profileModel").required=ollama;$("profileModel").disabled=!ollama;
   $("profileAdvanced").hidden=!ollama;$("profileLowMemory").disabled=!ollama;
   const low=ollama&&$("profileLowMemory").checked;
+  $("profileSemanticLabel").hidden=!low;$("profileSemantic").disabled=!low;$("profileSemanticHint").hidden=!low;
+  const semantic=low&&$("profileSemantic").checked;
+  $("profileEmbeddingLabel").hidden=!semantic;$("profileEmbedding").disabled=!semantic;$("profileEmbedding").required=semantic;
   $("profileRamLabel").hidden=!low;$("profileRam").required=low;$("profileRam").disabled=!low;
   for(const label of $("profileRows").querySelectorAll(".profile-task-label")){
     label.hidden=!low;label.querySelector("textarea").disabled=!low;
@@ -345,6 +349,7 @@ function updateProfileBackend(){
 }
 $("profileBackend").addEventListener("change",updateProfileBackend);
 $("profileLowMemory").addEventListener("change",updateProfileBackend);
+$("profileSemantic").addEventListener("change",updateProfileBackend);
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
   if(!draft||draftDirty)throw new Error("Save the organization draft first.");
   const backend=$("profileBackend").value, caps=[], overrides=[], taskRoutes=[];
@@ -368,7 +373,8 @@ $("profileForm").addEventListener("submit",e=>{e.preventDefault();exclusive(asyn
     backend,default_model:backend==="ollama"?$("profileModel").value.trim():null,
     docker_image:backend==="docker-mock"?$("profileImage").value.trim():null,
     budget:$("profileBudget").valueAsNumber,agent_limits:Object.fromEntries(caps),model_overrides:Object.fromEntries(overrides),
-    ...(low?{task_model_overrides:Object.fromEntries(taskRoutes),local_resource_policy:{min_available_ram_mib:$("profileRam").valueAsNumber}}:{})
+    ...(low?{task_model_overrides:Object.fromEntries(taskRoutes),local_resource_policy:{min_available_ram_mib:$("profileRam").valueAsNumber},
+      ...($("profileSemantic").checked?{semantic_memory:{embedding_model:$("profileEmbedding").value.trim()}}:{})}:{})
   }});
   const blob=new Blob([JSON.stringify(profile,null,2)+"\n"],{type:"application/json"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="runtime-profile.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -418,8 +424,11 @@ async function refreshMonitor(){
 
 $("memorySearchForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
   const list=$("memoryMatches");list.replaceChildren();
-  const result=await api("/memory/search",{query:$("memoryQuery").value,limit:5});
-  list.append(element("p",result.results.length+" match(es) among "+result.candidate_count+" visible records."));
+  const mode=allowed("memory.semantic")?$("memoryMode").value:"lexical";
+  const result=mode==="lexical"?await api("/memory/search",{query:$("memoryQuery").value,limit:5}):
+    await api("/memory/search/semantic",{query:$("memoryQuery").value,limit:5,mode});
+  list.append(element("p",result.results.length+" match(es) among "+result.candidate_count+" visible records · "+result.method+". Human review required."));
+  if(mode!=="lexical")list.append(element("p","Model: "+result.embedding_model+" · Accounted tokens: "+result.accounted_tokens+" · Up to "+result.candidate_limit+" recent previews."));
   for(const item of result.results){
     const row=element("article",undefined,"eventrow");
     row.append(element("strong",(item.owner===null?"Shared":"Personal")+" · score "+item.score.toFixed(3)),
