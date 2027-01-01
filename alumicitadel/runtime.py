@@ -102,6 +102,12 @@ class SecureRuntime:
         self._human_operation(token,"monitor.read")
         return self._monitor.history()
 
+    def task_trace(self, token, task_id):
+        """Reviewer-only metadata trace; no description, result or memory bodies."""
+        self._human_operation(token, "history.read")
+        task = self.gateway.get(token, task_id)
+        return {"task_id": task.id, **self._task_store.trace(task.id)}
+
     def operational_history(self, token):
         self._human_operation(token,"history.read")
         return {"tasks":self._task_store.history(),

@@ -1,5 +1,7 @@
 # Experimental runtime: operational notes
 
+The reviewer-only `POST /history/task` endpoint accepts `task_id` and requires both `history.read` and `task.read`. The dashboard shows up to 100 recent lifecycle events for that task in chronological order, including actor, action and recorded timestamp (null for legacy events). It never returns task descriptions, model responses, memory bodies or session tokens. Truncation is explicit. This is local diagnostic metadata, not tamper-proof auditing.
+
 ## Permission model
 
 Organization delegation grants and runtime policy grants are separate. Delegation requires a direct reporting relationship and permission on both agents; runtime policy denies any operation that lacks an explicit grant.

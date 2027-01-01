@@ -29,6 +29,11 @@ def main():
         doctor=json.loads(subprocess.run([python,"-I","-m","alumicitadel","doctor","--workspace",str(workspace)],
                           check=True,capture_output=True,text=True,timeout=30,cwd=root).stdout)
         assert doctor["organization_valid"] is True and doctor["database"]=="not created" and doctor["agents"]==6
+        evaluation=json.loads(subprocess.run([python,"-I","-m","alumicitadel","evaluate"],
+                              check=True,capture_output=True,text=True,timeout=60,cwd=root).stdout)
+        assert evaluation["requested_checks_passed"] is True
+        assert evaluation["governance"]["passed"]==evaluation["governance"]["total"]==6
+        assert evaluation["model_checks"]["status"]=="not requested"
         profile=root/"runtime-profile.json"
         # Construct the profile using the installed wheel, never the source checkout.
         subprocess.run([python,"-I","-c",

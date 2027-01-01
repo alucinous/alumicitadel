@@ -45,8 +45,12 @@ class OllamaModel:
         data = self._request("/api/tags")
         if not isinstance(data,dict) or not isinstance(data.get("models"),list):
             raise ValueError("Invalid model inventory")
-        return any(isinstance(row,dict) and self.model in (row.get("name"),row.get("model"))
-                   for row in data["models"])
+        matches = [row for row in data["models"] if isinstance(row,dict)
+                   and self.model in (row.get("name"),row.get("model"))]
+        # Recent inventories may advertise remote model stubs.
+        # The daemon must still be trusted and configured for offline use.
+        return len(matches) == 1 and all(matches[0].get(key) in (None,"")
+                                         for key in ("remote_model","remote_host"))
 
     def generate(self, prompt):
         return self.generate_with_usage(prompt).text
@@ -54,6 +58,8 @@ class OllamaModel:
     def generate_with_usage(self, prompt):
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 16384:
             raise ValueError("Invalid prompt")
+        if not self.check_installed():
+            raise RuntimeError("Local model inventory did not confirm an unambiguous non-remote entry")
         body = json.dumps({"model": self.model, "prompt": prompt, "stream": False,
                            "options": {"num_predict": 512}}).encode()
         data = self._request("/api/generate", body)

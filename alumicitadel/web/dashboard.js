@@ -175,6 +175,20 @@ async function showTask(id,focus=false){
   if(t.state==="running"&&session.kind==="human")detail.append(element("p","Recovery is for interrupted tasks only; it cannot release budget reservations or retry automatically."));
   if(t.result!==null&&t.result!==undefined)detail.append(element("div","Result","detail-label"),scrollRegion(t.result,"Task result"));
   const actions=$("actions");actions.replaceChildren();
+  if(session.kind==="human"&&allowed("history.read")&&allowed("task.read")){
+    const trace=await api("/history/task",{task_id:id});
+    const timeline=element("section",undefined,"task-trace");timeline.setAttribute("aria-labelledby","traceTitle");
+    const heading=element("h4","Task timeline");heading.id="traceTitle";timeline.append(heading);
+    if(trace.truncated)timeline.append(element("p","Showing the latest 100 events only."));
+    const list=element("ol",undefined,"trace-list");
+    for(const event of trace.events){
+      const item=element("li");
+      item.append(element("strong",event.action),element("p",event.actor+" · "+(event.created_utc||"Time unavailable")));
+      list.append(item);
+    }
+    if(trace.events.length)timeline.append(list);else timeline.append(element("p","No recorded events."));
+    detail.append(timeline);
+  }
   function action(label,route,grant,cls="",confirmText=""){
     if(!allowed(grant))return;
     const b=element("button",label,cls);

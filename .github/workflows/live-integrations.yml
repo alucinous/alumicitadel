@@ -11,6 +11,8 @@ on:
       - "tools/live_research_smoke.py"
       - "alumicitadel/host.py"
       - "alumicitadel/runtime.py"
+      - "alumicitadel/models.py"
+      - "tests/test_ollama_transport.py"
       - "alumicitadel/local_api.py"
       - "alumicitadel/budget.py"
       - "alumicitadel/tasks.py"

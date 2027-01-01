@@ -22,7 +22,7 @@ class DashboardTests(unittest.TestCase):
         self.addCleanup(self.thread.join,2)
         self.addCleanup(self.server.shutdown)
 
-    def request(self,path,token=None,data=None,origin=None):
+    def request(self,path,token=None,data=None,origin=None,*,empty_body=False):
         con=http.client.HTTPConnection("127.0.0.1",self.server.server_port,timeout=10)
         try:
             headers={}
@@ -30,7 +30,7 @@ class DashboardTests(unittest.TestCase):
                 headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"}
             if origin: headers["Origin"]=origin
             con.request("POST" if token is not None else "GET",path,
-                        body=json.dumps(data or {}) if token else None,headers=headers)
+                        body=b"" if empty_body else (json.dumps(data or {}) if token else None),headers=headers)
             response=con.getresponse()
             body=response.read()
             return response.status,dict(response.getheaders()),body
@@ -65,8 +65,11 @@ class DashboardTests(unittest.TestCase):
                         "/unknown?x=1", "/%3Fx=1"):
             self.assertEqual(self.request(invalid)[0], 404)
         self.assertEqual(self.request(query, origin="https://example.invalid")[0], 403)
-        self.assertEqual(self.post("/session?x=1", self.lead)[0], 404)
-        self.assertEqual(self.post(query, self.lead)[0], 404)
+        # Unknown routes are rejected before reading a body. A client that
+        # sends an unused body can race the early close on Windows, so verify
+        # exact routing with a body-free authenticated POST.
+        self.assertEqual(self.request("/session?x=1", self.lead, empty_body=True)[0], 404)
+        self.assertEqual(self.request(query, self.lead, empty_body=True)[0], 404)
         self.assertEqual(self.post("/session", self.lead)[0], 200)
 
     def test_dashboard_contract_with_independent_credentials(self):
@@ -87,6 +90,31 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result["data"]["description"],"<script>not executable</script>")
         self.assertEqual(self.post("/tasks/list",self.reviewer)[1]["data"][0]["state"],"completed")
         self.assertLess(self.post("/budget/status",self.reviewer)[1]["data"]["remaining"],8192)
+
+    def test_reviewer_task_trace_is_scoped_and_contains_no_task_body(self):
+        _, task = self.post("/tasks/submit", self.lead, {"recipient":"worker","permission":"research","description":"private synthetic detail"})
+        task_id = task["data"]["id"]
+        _, other = self.post("/tasks/submit", self.lead, {"recipient":"worker","permission":"research","description":"other synthetic task"})
+        body = {"task_id":task_id}
+        self.assertEqual(self.post("/history/task", self.lead, body)[0], 403)
+        self.assertEqual(self.post("/history/task", self.worker, body)[0], 403)
+        self.assertEqual(self.post("/history/task", self.reviewer, {"task_id":"absent"})[0], 403)
+        self.assertEqual(self.post("/tasks/approve", self.reviewer, body)[0], 200)
+        self.assertEqual(self.post("/tasks/run", self.worker, body)[0], 200)
+        status, response = self.post("/history/task", self.reviewer, body)
+        self.assertEqual(status, 200)
+        trace = response["data"]
+        self.assertEqual(trace["task_id"], task_id)
+        self.assertFalse(trace["truncated"])
+        self.assertEqual([event["action"] for event in trace["events"]], ["submitted","approve","start","complete"])
+        self.assertEqual([event["seq"] for event in trace["events"]], sorted(event["seq"] for event in trace["events"]))
+        self.assertEqual(trace["events"][1]["actor"], "reviewer")
+        self.assertTrue(all(event["created_utc"] for event in trace["events"]))
+        self.assertNotIn(other["data"]["id"], str(trace))
+        self.assertNotIn("private synthetic detail", str(trace))
+        self.assertNotIn("Simulated response", str(trace))
+        self.assertNotIn(self.reviewer, str(trace))
+        self.assertEqual(self.post("/history/task", self.reviewer, {**body,"limit":1000})[0], 400)
 
     def test_workflows_are_inactive_and_backend_compatible(self):
         # Use the committed JSON bodies through the real HTTP API. This does

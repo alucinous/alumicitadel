@@ -28,6 +28,20 @@ class MonitoringTests(unittest.TestCase):
             self.assertTrue(history["security"])
             self.assertNotIn("private example content",str(history))
             self.assertNotIn(l,str(history))
+    def test_bounded_trace_preserves_order_and_missing_timestamps(self):
+        from alumicitadel.tasks import Event
+        with tempfile.TemporaryDirectory() as folder:
+            store=TaskStore(Path(folder)/"trace.db")
+            for i in range(105):
+                store.append_event(Event("task","actor","event"+str(i)))
+            store.append_event(Event("other","other","excluded"))
+            trace=store.trace("task")
+            self.assertTrue(trace["truncated"])
+            self.assertEqual(len(trace["events"]),100)
+            self.assertEqual(trace["events"][0]["action"],"event5")
+            self.assertEqual(trace["events"][-1]["action"],"event104")
+            with self.assertRaises(ValueError):store.trace("task",101)
+
     def test_migration_does_not_invent_timestamps(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/"legacy.db"
@@ -36,3 +50,4 @@ class MonitoringTests(unittest.TestCase):
                 db.execute("INSERT INTO task_events(task_id,actor,action) VALUES ('legacy','lead','submitted')")
             store=TaskStore(path)
             self.assertIsNone(store.history()[0]["created_utc"])
+            self.assertIsNone(store.trace("legacy")["events"][0]["created_utc"])

@@ -68,6 +68,8 @@ def main(argv=None):
     validate = commands.add_parser("validate",help="Synthetic local smoke checks; external service checks strictly opt-in")
     validate.add_argument("--ollama-model"); validate.add_argument("--run-ollama",action="store_true"); validate.add_argument("--n8n-check",action="store_true")
     validate.add_argument("--docker-check",action="store_true");validate.add_argument("--docker-image");validate.add_argument("--run-docker",action="store_true")
+    evaluation = commands.add_parser("evaluate",help="Run disposable synthetic governance scenarios; optional local model smoke checks")
+    evaluation.add_argument("--ollama-model",help="Explicit installed local model for three fixed synthetic checks")
     serve = commands.add_parser("serve",help="Start the loopback dashboard in a private terminal")
     serve.add_argument("workspace",type=Path); serve.add_argument("--port",type=int,default=8765)
     serve.add_argument("--research-url",action="append",default=[])
@@ -93,6 +95,9 @@ def main(argv=None):
             result = diagnose(args.workspace,args.ollama_model,n8n_check=args.n8n_check,docker_check=args.docker_check,docker_image=args.docker_image)
         elif args.command=="validate":
             result=validate_operator(model=args.ollama_model,run_ollama=args.run_ollama,n8n_check=args.n8n_check,docker_check=args.docker_check,docker_image=args.docker_image,run_docker=args.run_docker)
+        elif args.command=="evaluate":
+            from .evaluation import evaluate
+            result=evaluate(ollama_model=args.ollama_model)
         elif args.command=="profile-check":
             profile=load_profile(args.profile,load_organization(args.workspace/"organization.json"))
             result={"valid":True,"backend":profile["backend"],"budget":profile["budget"],"services_started":False}
@@ -109,7 +114,7 @@ def main(argv=None):
         else:
             result = snapshot_database(args.source,args.destination,expected_sha256=getattr(args,"sha256",None))
         print(json.dumps(result,indent=2))
-        if args.command=="validate" and not result["requested_checks_passed"]:
+        if args.command in ("validate","evaluate") and not result["requested_checks_passed"]:
             p.exit(1)
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         # No database contents, credentials or request bodies in diagnostic output.

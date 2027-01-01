@@ -3,6 +3,10 @@
 ## 0.1.0b2.dev0 — unreleased development preview
 
 - Start the next development version after the immutable Beta release; update release links and public CI evidence.
+- Add a reviewer-only chronological task timeline (latest 100 events, explicit truncation and legacy timestamp handling), with scoped authenticated API and browser regression coverage.
+- Recheck Ollama inventory immediately before generation and deny missing, ambiguous or explicitly remote model entries. A trusted daemon with cloud access disabled is still required for offline operation.
+
+- Add a disposable offline governance evaluation command and explicitly requested local-model checks; report policy outcomes, timing and token accounting separately without including prompts or results. Verify in independent installed-wheel CI.
 
 ## 0.1.0b1 — experimental Beta (GitHub prerelease)
 

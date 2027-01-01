@@ -17,6 +17,7 @@ class TaskStore:
             db.execute("CREATE TABLE IF NOT EXISTS task_events (seq INTEGER PRIMARY KEY, task_id TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, created_utc TEXT)")
             if "created_utc" not in {row[1] for row in db.execute("PRAGMA table_info(task_events)")}:
                 db.execute("ALTER TABLE task_events ADD COLUMN created_utc TEXT")
+            db.execute("CREATE INDEX IF NOT EXISTS task_events_task_seq ON task_events(task_id,seq)")
 
     def save(self, task, event, expected_revision=None):
         if event.task_id != task.id:
@@ -75,6 +76,19 @@ class TaskStore:
         with closing(sqlite3.connect(self.path)) as db:
             return db.execute("SELECT actor, action FROM task_events WHERE task_id=? ORDER BY seq", (task_id,)).fetchall()
 
+
+    def trace(self, task_id, limit=100):
+        """Most recent events for one task, returned chronologically, with an explicit bound."""
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Trace limit must be 1..100")
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT seq,actor,action,created_utc FROM task_events "
+                "WHERE task_id=? ORDER BY seq DESC LIMIT ?", (task_id, limit + 1)
+            ).fetchall()
+        return {"events": [dict(zip(("seq","actor","action","created_utc"),row))
+                           for row in reversed(rows[:limit])],
+                "truncated": len(rows) > limit}
 
     def history(self,limit=100):
         if type(limit) is not int or not 1<=limit<=100:

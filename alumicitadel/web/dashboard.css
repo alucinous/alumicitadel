@@ -54,3 +54,9 @@ input,select,textarea,.secondary{border-color:#788696}
   button,input,select,textarea{min-height:44px}
   .filter select{min-height:44px}
 }
+
+.task-trace{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.task-trace h4{margin:0 0 8px;color:var(--ink);font-size:14px}
+.trace-list{margin:6px 0 0;padding-left:22px}
+.trace-list li{padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.trace-list strong{color:var(--ink);font-size:13px}.trace-list p{font-size:12px}

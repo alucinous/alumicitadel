@@ -58,18 +58,22 @@ class LocalAPITests(unittest.TestCase):
         self.assertEqual((status,payload["data"]["state"]),(200,"completed"))
 
     def test_authentication_strict_schema_and_no_provisioning(self):
-        for token in (None,"wrong"):
-            self.assertEqual(self.request("/tasks/read",token,{"task_id":"unknown"})[0],403)
+        # Missing authorization and unknown routes are rejected before the
+        # request body is read. Send no unused payload in these header/route
+        # checks: Windows can reset a connection on early close with unread
+        # data. A well-formed body with an invalid token is still rejected.
+        self.assertEqual(self.request("/tasks/read",None)[0],403)
+        self.assertEqual(self.request("/tasks/read","wrong",{"task_id":"unknown"})[0],403)
         self.assertEqual(self.request("/tasks/read",self.lead,{"task_id":"x","extra":"y"})[0],400)
         self.assertEqual(self.request("/tasks/read",self.lead,'{"task_id":"a","task_id":"b"}')[0],400)
-        self.assertEqual(self.request("/sessions/issue",self.lead,{"id":"worker"})[0],404)
+        self.assertEqual(self.request("/sessions/issue",self.lead)[0],404)
 
     def test_host_origin_and_body_limit(self):
         self.assertEqual(self.server.server_address[0],"127.0.0.1")
         self.assertEqual(self.request("/health",method="GET"),(200,{"status":"ok"}))
         self.assertEqual(self.request("/health",extra={"Host":"example.test"},method="GET")[0],403)
         self.assertEqual(self.request("/health",extra={"Origin":"https://example.test"},method="GET")[0],403)
-        self.assertEqual(self.request("/tasks/read",self.lead,{},extra={"Content-Length":"66000"})[0],413)
+        self.assertEqual(self.request("/tasks/read",self.lead,extra={"Content-Length":"66000"})[0],413)
 
     def test_strict_json_nonfinite_and_invalid_unicode(self):
         for raw in ('NaN','Infinity','-Infinity','1e999','"\\ud800"'):

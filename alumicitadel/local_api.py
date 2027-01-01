@@ -35,6 +35,7 @@ def create_server(runtime, port=0):
         "/monitor/samples": ({},lambda t,d: runtime.resource_history(t)),
         "/monitor/status": ({},lambda t,d: runtime.monitor_status(t)),
         "/history/list": ({},lambda t,d: runtime.operational_history(t)),
+        "/history/task": ({"task_id":_string},lambda t,d: runtime.task_trace(t,**d)),
         "/budget/status": ({},lambda t,d: runtime.budget_status(t)),
         "/tasks/submit": ({"recipient":_string,"permission":_string,"description":_string},
                           lambda t,d: asdict(runtime.gateway.submit(t,**d))),
