@@ -15,7 +15,7 @@ def main():
         and all(row["status"] in ("passed","mismatch") and row.get("reported_tokens_sum",0)>0
                 for row in models[0]["cases"])
     )
-    print(json.dumps({"transport_passed":transport_ok,"audit":report}))
+    print(json.dumps({"transport_passed":transport_ok,"audit":report,"quality_approval":False}))
     if not transport_ok:
         raise SystemExit(1)
 

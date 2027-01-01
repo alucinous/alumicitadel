@@ -8,6 +8,7 @@ import shutil
 import sqlite3
 import sys
 import time
+from .resources import memory_snapshot
 
 def _rss_bytes(peak):
     try:
@@ -67,6 +68,7 @@ class ResourceMonitor:
                 "host_process_cpu_seconds_since_start":round(time.process_time()-self._cpu_start,3),
                 "host_process_peak_rss_bytes":peak_rss_bytes(),
                 "host_process_current_rss_bytes":current_rss_bytes(),
+                "system_memory":memory_snapshot(),
                 "database_bytes":storage,"volume_free_bytes":disk.free,
                 "task_counts":states,"mail_pending":mail,"memory_records":memories,
                 "scope":"trusted host process; excludes child processes and model server"}

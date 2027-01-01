@@ -27,6 +27,8 @@ function reset(message="",focus=true) {
   epoch++;requests.abort();requests=new AbortController();clearTimeout(expiryTimer);expiryTimer=null;sessionDeadline=0;
   token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];busy=false;
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
+  $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryMatches").replaceChildren();
+  $("comparisonForm").hidden=true;$("comparisonResult").replaceChildren();$("compareFirst").replaceChildren();$("compareSecond").replaceChildren();
   $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
   $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
   $("recoveryPanel").hidden=true;$("runningList").replaceChildren();
@@ -146,7 +148,15 @@ async function refresh(){
     for(const cap of b.agent_limits||[])usage.append(element("div",cap.agent+" · "+cap.remaining+" / "+cap.limit+" token allowance remaining","usage-row"));
     if(b.recovery){usage.append(element("p",b.recovery.open_reservations+" open reservations · "+b.recovery.unlinked_open_reservations+" unlinked · "+b.recovery.interrupted_estimates+" interrupted estimates retained"));}
     for(const r of b.usage)usage.append(element("div",r[0]+" · "+r[1]+" — "+r[2]+" requests, "+r[3]+" charged ("+r[4]+" reported)","usage-row"));
+    const routing=await api("/routing/status");
+    usage.append(element("h3","Active routing"),element("p",routing.serialized_local_generation?
+      "Sequential low-memory profile · minimum "+routing.min_available_ram_mib+" MiB available RAM. No automatic fallback.":"Fixed host assignments; no automatic fallback."));
+    for(const [agent,model] of Object.entries(routing.assignments))usage.append(element("div",agent+" · "+(routing.model_labels[model]||model),"usage-row"));
+    for(const rule of routing.task_routes)usage.append(element("div",rule.agent+" · "+rule.permission+" → "+(routing.model_labels[rule.model]||rule.model),"usage-row"));
   }else usage.textContent="Reviewer access required.";
+  const memoryEnabled=session.kind==="agent"&&allowed("memory.read");
+  $("memoryPanel").hidden=!memoryEnabled;$("memoryNav").hidden=!memoryEnabled;
+  if(!memoryEnabled)$("memoryMatches").replaceChildren();
   await refreshMail();
   await refreshMonitor();
   const running=await refreshRunning();
@@ -312,31 +322,53 @@ function resetProfile(){
     cap.type="number";cap.min="1";cap.max="1000000000000";cap.step="1";cap.className="profile-cap";cap.setAttribute("aria-label","Token allowance (optional) for "+a.id);capLabel.append(cap);
     const modelLabel=element("label","Ollama override (optional)"),model=element("input");
     model.maxLength=128;model.className="profile-override";model.setAttribute("aria-label","Ollama override (optional) for "+a.id);modelLabel.className="profile-override-label";modelLabel.append(model);
-    row.append(title,capLabel,modelLabel);$("profileRows").append(row);
+    const taskLabel=element("label","Task model rules (optional; one permission=model per line)"), task=element("textarea");
+    task.rows=2;task.maxLength=4096;task.className="profile-task-routes";task.setAttribute("aria-label","Task model rules for "+a.id);
+    taskLabel.className="profile-task-label";taskLabel.append(task);
+    row.append(title,capLabel,modelLabel,taskLabel);$("profileRows").append(row);
   }
   updateProfileBackend();
 }
 function updateProfileBackend(){
   const backend=$("profileBackend").value, ollama=backend==="ollama", docker=backend==="docker-mock";
   $("profileModelLabel").hidden=!ollama;$("profileModel").required=ollama;$("profileModel").disabled=!ollama;
+  $("profileAdvanced").hidden=!ollama;$("profileLowMemory").disabled=!ollama;
+  const low=ollama&&$("profileLowMemory").checked;
+  $("profileRamLabel").hidden=!low;$("profileRam").required=low;$("profileRam").disabled=!low;
+  for(const label of $("profileRows").querySelectorAll(".profile-task-label")){
+    label.hidden=!low;label.querySelector("textarea").disabled=!low;
+  }
   $("profileImageLabel").hidden=!docker;$("profileImage").required=docker;$("profileImage").disabled=!docker;
   for(const label of $("profileRows").querySelectorAll(".profile-override-label")){
     label.hidden=!ollama;label.querySelector("input").disabled=!ollama;
   }
 }
 $("profileBackend").addEventListener("change",updateProfileBackend);
+$("profileLowMemory").addEventListener("change",updateProfileBackend);
 $("profileForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
   if(!draft||draftDirty)throw new Error("Save the organization draft first.");
-  const backend=$("profileBackend").value, caps=[], overrides=[];
+  const backend=$("profileBackend").value, caps=[], overrides=[], taskRoutes=[];
+  const low=backend==="ollama"&&$("profileLowMemory").checked;
   for(const row of $("profileRows").children){
     const cap=row.querySelector(".profile-cap"), model=row.querySelector(".profile-override");
     if(cap.value!=="")caps.push([row.dataset.agent,cap.valueAsNumber]);
     if(backend==="ollama"&&model.value.trim())overrides.push([row.dataset.agent,model.value.trim()]);
+    if(low){
+      const rules=[], seen=new Set();
+      for(const line of row.querySelector(".profile-task-routes").value.split(/\r?\n/)){
+        if(!line.trim())continue;
+        const parts=line.split("=").map(x=>x.trim());
+        if(parts.length!==2||!parts[0]||!parts[1]||seen.has(parts[0]))throw new Error("Use unique permission=model task rules.");
+        seen.add(parts[0]);rules.push(parts);
+      }
+      if(rules.length)taskRoutes.push([row.dataset.agent,Object.fromEntries(rules)]);
+    }
   }
   const profile=await api("/organization/profile/preview",{revision:draft.revision,settings:{
     backend,default_model:backend==="ollama"?$("profileModel").value.trim():null,
     docker_image:backend==="docker-mock"?$("profileImage").value.trim():null,
-    budget:$("profileBudget").valueAsNumber,agent_limits:Object.fromEntries(caps),model_overrides:Object.fromEntries(overrides)
+    budget:$("profileBudget").valueAsNumber,agent_limits:Object.fromEntries(caps),model_overrides:Object.fromEntries(overrides),
+    ...(low?{task_model_overrides:Object.fromEntries(taskRoutes),local_resource_policy:{min_available_ram_mib:$("profileRam").valueAsNumber}}:{})
   }});
   const blob=new Blob([JSON.stringify(profile,null,2)+"\n"],{type:"application/json"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="runtime-profile.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -353,12 +385,23 @@ async function refreshMonitor(){
     const v=await api("/monitor/status");
     const cards=[["Host current memory",mib(v.host_process_current_rss_bytes)],["Host peak memory",mib(v.host_process_peak_rss_bytes)],["Host CPU time",v.host_process_cpu_seconds_since_start+" s"],
       ["Database size",mib(v.database_bytes)],["Volume free",mib(v.volume_free_bytes)],
-      ["Pending messages",String(v.mail_pending)],["Memory records",String(v.memory_records)]];
+      ["Pending messages",String(v.mail_pending)],["Memory records",String(v.memory_records)],
+      ["System available RAM",mib(v.system_memory?.available_bytes)],["System total RAM",mib(v.system_memory?.total_bytes)]];
     for(const [label,value] of cards){const card=element("article");card.append(element("span",label),element("strong",value));metrics.append(card);}
   }
   const samples=$("sampleList");samples.replaceChildren();
   if(allowed("monitor.read"))for(const s of (await api("/monitor/samples")).slice(0,5)){
     const row=element("div",undefined,"eventrow");row.append(element("strong",mib(s.host_process_current_rss_bytes)),element("span",s.host_process_cpu_seconds_since_start+" s CPU"),element("small",s.created_utc));samples.append(row);
+  }
+  const compareEnabled=session.kind==="human"&&allowed("history.read")&&allowed("task.read");
+  $("comparisonForm").hidden=!compareEnabled;$("comparisonResult").replaceChildren();
+  for(const id of ["compareFirst","compareSecond"]){
+    const select=$(id),previous=select.value;select.replaceChildren();
+    const blank=element("option","Select completed task");blank.value="";select.append(blank);
+    if(compareEnabled)for(const t of rows.filter(t=>t.state==="completed")){
+      const opt=element("option",t.recipient+" · "+t.permission+" · "+t.id.slice(0,8));opt.value=t.id;select.append(opt);
+    }
+    if([...select.options].some(o=>o.value===previous))select.value=previous;
   }
   const list=$("eventList");list.replaceChildren();
   if(allowed("history.read")){
@@ -371,3 +414,22 @@ async function refreshMonitor(){
     }
   }
 }
+
+
+$("memorySearchForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const list=$("memoryMatches");list.replaceChildren();
+  const result=await api("/memory/search",{query:$("memoryQuery").value,limit:5});
+  list.append(element("p",result.results.length+" match(es) among "+result.candidate_count+" visible records."));
+  for(const item of result.results){
+    const row=element("article",undefined,"eventrow");
+    row.append(element("strong",(item.owner===null?"Shared":"Personal")+" · score "+item.score.toFixed(3)),
+      scrollRegion(item.text+(item.truncated?" … (preview)":""),"Memory record preview"));
+    list.append(row);
+  }
+});});
+$("comparisonForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const box=$("comparisonResult");box.replaceChildren();
+  const result=await api("/history/compare",{first_task_id:$("compareFirst").value,second_task_id:$("compareSecond").value});
+  box.append(element("strong",result.exact_agreement?"Exact agreement":"Results differ"),
+    element("p",result.first.agent+" / "+result.second.agent+" · human review required. Claims not verified."));
+});});

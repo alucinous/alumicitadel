@@ -1,7 +1,7 @@
 """Explicit host-selected deterministic skills. Never load or run untrusted plugins."""
 import re
 from types import MappingProxyType
-from .evidence import verify_evidence
+from .evidence import verify_evidence, rank_sources
 
 _NAME = re.compile(r"skill\.[a-z][a-z0-9_]{0,63}")
 
@@ -27,7 +27,7 @@ class SkillRegistry:
         return result
 
 def builtin_skills(fetcher=None):
-    skills={"skill.word_count":word_count,"skill.verify_evidence":verify_evidence}
+    skills={"skill.word_count":word_count,"skill.verify_evidence":verify_evidence,"skill.rank_sources":rank_sources}
     if fetcher is not None:
         skills["skill.fetch_source"]=fetcher.capture
     return SkillRegistry(skills)

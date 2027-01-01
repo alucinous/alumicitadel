@@ -16,12 +16,18 @@ from .leases import workspace_lease
 from .profile import load_profile, validate_profile, digest
 
 def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=(), budget=8192, agent_limits=None, model_overrides=None, profile=None):
+    task_routes={}; resource_minimum=None; model_options={}
     if profile is not None:
         if organization is None or model is not None or docker_image is not None or research_urls or budget!=8192 or agent_limits or model_overrides:
             raise ValueError("Runtime profile requires explicit organization and no conflicting settings")
         profile=validate_profile(profile,organization)
         model=profile["default_model"];docker_image=profile["docker_image"]
         budget=profile["budget"];agent_limits=profile["agent_limits"];model_overrides=profile["model_overrides"]
+        if profile["schema"]==2:
+            resource_minimum=profile["local_resource_policy"]["min_available_ram_mib"]
+            model_options={"context_window":2048,"think":False,"unload_after":True,"timeout":120}
+            task_routes={(agent,permission):"ollama:"+name for agent,mapping in profile["task_model_overrides"].items()
+                         for permission,name in mapping.items()}
     if model is not None and docker_image is not None:
         raise ValueError("Choose one backend")
     overrides=dict(model_overrides or {})
@@ -29,7 +35,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
         raise ValueError("Agent model overrides require explicit Ollama backend")
     if type(budget) is not int or not 1<=budget<=10**12:
         raise ValueError("Invalid budget")
-    models={"local":OllamaModel(model) if model else (DockerMockModel(docker_image) if docker_image else ProcessMockModel())}
+    models={"local":OllamaModel(model,**model_options) if model else (DockerMockModel(docker_image) if docker_image else ProcessMockModel())}
     fetcher=SourceFetcher(research_urls) if research_urls else None
     common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source"}
     org=organization if organization is not None else Organization([
@@ -40,9 +46,8 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
         raise ValueError("Invalid agent budget")
     if any(a not in executors for a in overrides):
         raise ValueError("Unknown agent model override")
-    for a, name in overrides.items():
-        adapter=OllamaModel(name)
-        models["ollama:"+name]=adapter
+    for name in sorted(set(overrides.values()) | {key.removeprefix("ollama:") for key in task_routes.values()}):
+        models["ollama:"+name]=OllamaModel(name,**model_options)
     bind_host_database(database,org,profile_digest=digest(profile) if profile is not None else None)
     grants={}
     assignments={}
@@ -53,7 +58,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
         if a.manager is not None:
             ops.add("task.execute")
             assignments[a.id]="ollama:"+overrides[a.id] if a.id in overrides else "local"
-            ops.update(a.permissions & {"skill.word_count","skill.verify_evidence"})
+            ops.update(a.permissions & {"skill.word_count","skill.verify_evidence","skill.rank_sources"})
             if fetcher is not None and "skill.fetch_source" in a.permissions:
                 ops.add("skill.fetch_source")
         if "message" in a.permissions:
@@ -63,7 +68,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
         grants[a.id]=ops
     grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read"}
     return SecureRuntime(org,database,grants,{"reviewer"},models=models,
-                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True)
+                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum)
 
 def parse_agent_limits(values):
     caps={}

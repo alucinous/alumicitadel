@@ -60,3 +60,11 @@ input,select,textarea,.secondary{border-color:#788696}
 .trace-list{margin:6px 0 0;padding-left:22px}
 .trace-list li{padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .trace-list strong{color:var(--ink);font-size:13px}.trace-list p{font-size:12px}
+
+#profileAdvanced{display:grid;gap:10px;border:1px solid var(--line);border-radius:8px;padding:12px}
+#profileAdvanced label:first-child{display:flex;align-items:center;gap:8px}
+#profileLowMemory{width:auto;min-height:0;flex:none}
+.profile-task-label{grid-column:1/-1}
+#comparisonForm{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+#memoryMatches{margin-top:12px}
+#memoryMatches .detail-text{max-height:180px;overflow-wrap:anywhere}

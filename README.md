@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download the published Beta 0.1.0b1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). Main is now the next unreleased development preview (`0.1.0b2.dev0`), not the published Beta. Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download the published Beta 0.1.0b1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b2` (experimental Beta 2 candidate; check GitHub Releases for publication status). Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 
@@ -58,6 +58,15 @@ See the [NVIDIA/Nemotron engineering audit](docs/nvidia-model-audit.md) for
 hardware, licensing, trial terms, and the isolated, opt-in hosted Ultra
 evaluation command. The hosted trial is not a runtime backend, does not read
 organization data, and is not enabled by default. No model weights are bundled.
+
+## Supervised intelligence — Beta 2 candidate
+
+The [operator guide for the new features](docs/supervised-intelligence.md)
+covers opt-in task-specific model assignments and a serial low-memory
+profile, independent result comparison, scoped sparse-vector memory
+search, approved source ranking and dashboard controls. No model is
+automatically promoted, no new online provider is configured, and existing
+schema 1 profiles and Beta 1 release assets remain unchanged.
 
 ## Offline installation (development preview)
 

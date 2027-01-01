@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0b2.dev0 — unreleased development preview
+## 0.1.0b2 — experimental Beta 2 candidate
 
 - Start the next development version after the immutable Beta release; update release links and public CI evidence.
 - Add a reviewer-only chronological task timeline (latest 100 events, explicit truncation and legacy timestamp handling), with scoped authenticated API and browser regression coverage.
@@ -11,6 +11,11 @@
 - Add explicit bounded bilingual local-model evaluation, reject cloud-tagged Ollama aliases and incomplete final answers, document NVIDIA model/license/hardware review, and add isolated single-request hosted Ultra trial validation (manual opt-in only).
 
 - Add opt-in extended local-model audit (12 fixed cases per model), strict JSON grading, sanitized mismatch diagnostics, optional daemon timing/count fields and Windows/Linux system-wide memory snapshots. Preserve schema 1 and exact-match gates for default audits; CI CPU Nano checks report quality separately from transport.
+
+- Add opt-in schema 2 runtime profiles with per-agent, per-permission local Ollama routes, serialized generation, system RAM preflight, short prompt/context bounds and no automatic fallback. Keep schema 1 compatibility.
+- Add reviewer-only comparison of independent completed tasks with identical inputs, distinct agents and approval evidence; exact agreement is advisory, not fact verification.
+- Add scoped sparse lexical-vector memory search and an independently approved source-ranking skill with digest and duplicate checks; semantic embeddings, automatic context injection and credibility scoring are not enabled.
+- Add dashboard controls for new profiles, scoped memory search, route inspection, comparison and system RAM snapshots.
 
 ## 0.1.0b1 — experimental Beta (GitHub prerelease)
 

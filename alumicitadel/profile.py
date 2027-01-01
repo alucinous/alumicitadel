@@ -11,6 +11,12 @@ _IMAGE = re.compile(r"sha256:[a-f0-9]{64}", re.ASCII)
 _FIELDS = {"schema", "organization_sha256", "backend", "default_model", "docker_image",
            "budget", "model_overrides", "agent_limits"}
 
+_V2_FIELDS = _FIELDS | {"task_model_overrides", "local_resource_policy"}
+
+def _local_model(name):
+    return (isinstance(name, str) and bool(_MODEL.fullmatch(name))
+            and name.rsplit(":",1)[-1].lower() != "cloud"
+            and not name.rsplit(":",1)[-1].lower().endswith("-cloud"))
 
 def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
@@ -23,7 +29,9 @@ def organization_digest(org):
 
 
 def validate_profile(data, org):
-    if not isinstance(data, dict) or set(data) != _FIELDS or type(data["schema"]) is not int or data["schema"] != 1:
+    if (not isinstance(data, dict) or type(data.get("schema")) is not int
+            or data["schema"] not in (1, 2)
+            or set(data) != (_FIELDS if data["schema"] == 1 else _V2_FIELDS)):
         raise ValueError("Invalid profile schema")
     if data["organization_sha256"] != organization_digest(org):
         raise ValueError("Profile belongs to a different organization")
@@ -51,13 +59,38 @@ def validate_profile(data, org):
             raise ValueError("Offline mock cannot have external model settings")
     else:
         raise ValueError("Unknown backend")
-    return dict(data, agent_limits=dict(caps), model_overrides=dict(overrides))
+    result = dict(data, agent_limits=dict(caps), model_overrides=dict(overrides))
+    if data["schema"] == 2:
+        routes = data["task_model_overrides"]
+        policy = data["local_resource_policy"]
+        if backend != "ollama" or not _local_model(model) or not all(_local_model(v) for v in overrides.values()):
+            raise ValueError("Schema 2 requires explicitly local Ollama settings")
+        if not isinstance(routes, dict) or set(routes) - executors:
+            raise ValueError("Invalid task routing agents")
+        for agent_id, mapping in routes.items():
+            agent = org.agents[agent_id]
+            if not isinstance(mapping, dict) or not mapping or len(mapping) > 32:
+                raise ValueError("Invalid task route mapping")
+            for permission, name in mapping.items():
+                if (not isinstance(permission, str) or permission.startswith("skill.")
+                        or permission not in agent.permissions
+                        or not org.can_delegate(agent.manager, agent_id, permission)
+                        or not _local_model(name)):
+                    raise ValueError("Invalid task permission or local model route")
+        if not isinstance(policy, dict) or set(policy) != {"min_available_ram_mib"}:
+            raise ValueError("Invalid local resource policy")
+        minimum = policy["min_available_ram_mib"]
+        if type(minimum) is not int or not 256 <= minimum <= 32768:
+            raise ValueError("Invalid available RAM threshold")
+        result.update(task_model_overrides={a:dict(m) for a,m in routes.items()},
+                      local_resource_policy=dict(policy))
+    return result
 
 
 def make_profile(org, settings):
-    if not isinstance(settings, dict) or set(settings) != _FIELDS - {"schema", "organization_sha256"}:
+    if not isinstance(settings, dict) or set(settings) not in (_FIELDS - {"schema", "organization_sha256"}, _V2_FIELDS - {"schema", "organization_sha256"}):
         raise ValueError("Invalid profile settings")
-    return validate_profile({"schema": 1, "organization_sha256": organization_digest(org), **settings}, org)
+    return validate_profile({"schema": 2 if "task_model_overrides" in settings else 1, "organization_sha256": organization_digest(org), **settings}, org)
 
 
 def load_profile(path, org):

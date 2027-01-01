@@ -32,7 +32,7 @@ class Executor:
                     raise PermissionError("Skills are disabled")
                 result = self._skills.invoke(task.permission, task.description)
             else:
-                result = self._router.generate(principal.id, task.description, task_id=task.id)
+                result = self._router.generate(principal.id, task.description, task_id=task.id, permission=task.permission)
             if not isinstance(result, str):
                 raise ValueError("Expected text")
         except Exception:
