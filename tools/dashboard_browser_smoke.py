@@ -56,7 +56,13 @@ def main():
         def js(script,*args):
             return request(prefix+"/execute/sync",{"script":script,"args":args})
         def check(script):
-            wait(lambda:js("return Boolean("+script+")"))
+            try:
+                wait(lambda:js("return Boolean("+script+")"))
+            except RuntimeError:
+                # Only synthetic fixtures are used; never capture session tokens.
+                print("Browser condition:",script)
+                print("Dashboard status:",js("return {status:document.querySelector('#status')?.textContent,identity:document.querySelector('#identity')?.textContent,logoutDisabled:document.querySelector('#logout')?.disabled}"))
+                raise
         with tempfile.TemporaryDirectory() as folder:
             r=build_host(Path(folder)/"browser.sqlite3")
             sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
@@ -70,9 +76,12 @@ def main():
                         js("document.getElementById('token').value=arguments[0];document.getElementById('loginForm').requestSubmit();",sessions[role])
                         check("document.querySelector('#status').textContent==='Connected.'")
                     def switch(role):
+                        check("!document.getElementById('logout').disabled")
                         js("document.getElementById('logout').click()")
+                        check("!document.getElementById('login').hidden")
                         connect(role)
                     def button(label):
+                        wait(lambda:js("return [...document.querySelectorAll('button')].some(b=>b.textContent===arguments[0]&&!b.disabled)",label))
                         js("const b=[...document.querySelectorAll('button')].find(x=>x.textContent===arguments[0]);if(!b)throw new Error('Missing button');b.click()",label)
                     connect("lead")
                     check("!document.querySelector('#mailPanel').hidden")
@@ -108,7 +117,7 @@ def main():
                     check("document.querySelector('#draftList').textContent.includes('CEO')")
                     check("!document.querySelector('#orgList').textContent.includes('CEO')")
                     button("Reload saved draft")
-                    check("document.querySelector('#draftRevision').textContent==='Revision 0'")
+                    check("document.querySelector('#draftRevision').textContent==='Revision 0' && !document.querySelector('#draftSave').disabled")
                     js("document.querySelector('#draftId').value='editor';document.querySelector('#draftRole').value='Editor';document.querySelector('#draftManager').value='lead';document.querySelector('#draftAgentForm').requestSubmit()")
                     check("document.querySelector('#draftRevision').textContent.includes('unsaved')")
                     button("Save validated draft")
