@@ -11,7 +11,7 @@
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="evidenceNav" href="#evidencePanel" hidden>Evidence</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main id="mainContent" tabindex="-1">
@@ -94,6 +94,25 @@
       <label>Search terms<input id="memoryQuery" required maxlength="512"></label><label id="memoryModeLabel" hidden>Search method<select id="memoryMode" disabled><option value="lexical">Lexical (offline)</option><option value="semantic">Semantic (local Ollama)</option><option value="hybrid">Hybrid (local Ollama + lexical)</option></select></label><button type="submit">Search memory</button>
     </form>
     <div id="memoryMatches" aria-live="polite" class="eventlist"></div>
+  </section>
+  <section id="evidencePanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="evidenceTitle">
+    <div class="sectionhead"><div><h2 id="evidenceTitle">Evidence ledger</h2><p>Reviewer-only references to completed approved tasks. Retention is not fact verification or a memory write.</p></div><button type="button" id="evidenceRefresh" class="secondary">Refresh evidence</button></div>
+    <form id="evidenceRegisterForm" hidden>
+      <label>Completed task ID<input id="evidenceTaskId" required maxlength="32" pattern="[a-f0-9]{32}" autocomplete="off"></label>
+      <button type="submit">Register evidence</button>
+    </form>
+    <div class="taskgrid">
+      <div><h3>Evidence records</h3><p>List checks record and review hashes; open a record to check its task link.</p><div id="evidenceList" class="tasklist"></div><button id="evidenceOlder" type="button" class="secondary" hidden>Older records</button></div>
+      <div><h3 id="evidenceDetailHeading" tabindex="-1">Evidence detail</h3><div id="evidenceDetail">Select an evidence record.</div>
+        <form id="evidenceReviewForm" hidden>
+          <label>Disposition<select id="evidenceDecision"><option value="needs_review">Needs further review</option><option value="retain_reference">Retain as reference</option><option value="exclude">Exclude</option></select></label>
+          <label>Review note<textarea id="evidenceNote" rows="2" maxlength="1024" required></textarea></label>
+          <label>Open questions (one per line, up to eight)<textarea id="evidenceQuestions" rows="3" maxlength="2056"></textarea></label>
+          <button type="submit">Record review</button>
+        </form>
+        <button type="button" id="evidenceExport" class="secondary" hidden>Export private manifest</button>
+      </div>
+    </div>
   </section>
   <section id="monitorPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="monitorPanelTitle">
     <div class="sectionhead"><div><h2 id="monitorPanelTitle">Resource monitoring</h2><p>Sampled on refresh · host process and system-wide available RAM. Not model peak RAM or VRAM.</p></div></div>

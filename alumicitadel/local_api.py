@@ -26,6 +26,11 @@ def create_server(runtime, port=0):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     operations = {
+        "/evidence/list": ({"limit":_integer,"before":lambda x:x is None or _integer(x)},lambda t,d: runtime.evidence_ledger.list(t,**d)),
+        "/evidence/register": ({"task_id":_string},lambda t,d: runtime.evidence_ledger.register(t,**d)),
+        "/evidence/read": ({"record_id":_string},lambda t,d: runtime.evidence_ledger.read(t,**d)),
+        "/evidence/review": ({"record_id":_string,"expected_head":_string,"decision":_string,"note":_string,
+                              "open_questions":lambda x:isinstance(x,list)},lambda t,d: runtime.evidence_ledger.review(t,**d)),
         "/skills/catalog": ({},lambda t,d: runtime.skill_catalog(t)),
         "/session": ({},lambda t,d: runtime.gateway.describe_session(t)),
         "/organization/presets": ({},lambda t,d: runtime.organization_presets(t)),

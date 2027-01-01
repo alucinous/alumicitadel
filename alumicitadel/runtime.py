@@ -6,6 +6,7 @@ from .budget import BudgetLedger
 from .durable_mail import DurableMailbox
 from .drafts import OrganizationDrafts
 from .execution import Executor
+from .evidence_ledger import EvidenceLedger
 from .gateway import TaskGateway
 from .leases import ExecutionLeases
 from .memory import Memory
@@ -62,6 +63,7 @@ class SecureRuntime:
         self._router = None
         self._semantic = None
         self.planning = None
+        self.evidence_ledger = None
         self._skills = skills
         self._skill_executors = frozenset(assignments or ())
         if models is not None:
@@ -71,6 +73,7 @@ class SecureRuntime:
             if semantic_embedder is not None:
                 self._semantic = SemanticRetriever(semantic_embedder,router,self.budget)
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
+            self.evidence_ledger = EvidenceLedger(self._task_store,self.gateway)
             self.planning = Planning(self._task_store,self.gateway,executable_agents=assignments,
                                      skill_names=skills.names if skills is not None else ())
 

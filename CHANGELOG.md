@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev3 — unreleased development preview
+
+- Add a reviewer-only persistent evidence ledger with immutable task/source metadata, task and lifecycle digests, and append-only review revisions anchored to a checked prior head. Registration is explicit and idempotent; data remains local.
+- Validate stored source reports without refetching; independently recompute supplied-text matching and ranking reports. Expose bounded metadata pages, checked detail and private manifest export; do not claim source authenticity or fact verification.
+- Add authenticated dashboard controls, strict API contracts, concurrency, tamper, restart and backup tests. No new runtime dependencies, model calls, automatic memory writes or agent evidence grants. Preserve existing organization profiles and Beta 2.
+
 ## 0.1.0b3.dev2 — unreleased development preview
 
 - Audit pinned ECC and Craft Anything source revisions, inventory their skills/tools and document selective adoption and excluded trust boundaries. No upstream code or runtime dependencies imported.
