@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev5` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev6` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
 
 **New experimental features:** [supervised manual and AI planning](docs/planning.md) with immutable dependency graphs, separate approvals and durable step links; and [optional local semantic and hybrid memory retrieval](docs/semantic-memory.md) with scoped records, local-only Ollama, and shared resource accounting. Existing lexical search stays available.
 
@@ -138,6 +138,7 @@ maintainer-controlled PyPI process; the package is not published there by this c
 | Budget | SQLite global and optional per-agent reservations; provider-reported usage when available |
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
+| Agent performance | [Human-reviewed task evaluation](docs/performance.md), historical adapter labels, reported versus estimated usage, matched-input observations and routing review candidates |
 | Supervised learning application | [Task-specific prior reference use](docs/learning-application.md), separate human approval, atomic start-time revalidation, bounded model prompts and human-labeled outcome feedback |
 | Experience and decision journal | [Opt-in supervised learning journal](docs/learning-journal.md), task-linked proposals, independent review, retained evidence revision and personal/shared publication; no automatic ordinary-memory or model-context writes |
 | Persistent evidence | [Reviewer-only task-linked ledger](docs/evidence-ledger.md), content digests, explicit source metadata and append-only review decisions; not a fact checker or memory writer |

@@ -5,6 +5,7 @@ let draft=null, draftAgent=null, draftDirty=false, presets=[];
 let selectedPlan=null,planOptions=null,stepCounter=0;
 let evidenceCurrent=null,evidenceNext=null;
 let learningCurrent=null,learningNext=null,journalNext=null;
+let performanceCurrent=null;
 let epoch=0, sessionDeadline=0, expiryTimer=null, requests=new AbortController();
 function notice(text, error=false) { $("status").textContent=text; $("status").classList.toggle("error",error); }
 function element(tag,text,cls) {const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
@@ -45,6 +46,7 @@ function reset(message="",focus=true) {
   $("planCreateArea").hidden=true;$("aiPlanArea").hidden=true;$("plansList").replaceChildren();$("planDetail").textContent="Select a plan.";
   $("manualPlanForm").reset();$("aiPlanForm").reset();$("manualSteps").replaceChildren();$("planningAgent").replaceChildren();$("planChoices").replaceChildren();$("planOptionNote").textContent="";
   $("comparisonForm").hidden=true;$("comparisonResult").replaceChildren();$("compareFirst").replaceChildren();$("compareSecond").replaceChildren();
+  clearPerformance();$("performancePanel").hidden=true;$("performanceNav").hidden=true;
   $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
   $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
   $("recoveryPanel").hidden=true;$("runningList").replaceChildren();
@@ -185,6 +187,9 @@ async function refresh(){
   await refreshEvidence();
   await refreshLearning();
   await refreshMonitor();
+  const performanceEnabled=session.kind==="human"&&allowed("performance.read")&&allowed("task.read");
+  $("performancePanel").hidden=!performanceEnabled;$("performanceNav").hidden=!performanceEnabled;
+  if(!performanceEnabled)clearPerformance();
   const running=await refreshRunning();
   if(selected&&(rows.some(t=>t.id===selected)||running.some(t=>t.id===selected))){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
 }
@@ -404,6 +409,102 @@ async function refreshRunning(){
   }
   return running;
 }
+function clearPerformanceDetail(){
+  performanceCurrent=null;$("performanceDetail").replaceChildren();$("performanceReviewForm").reset();
+  $("performanceReviewForm").hidden=true;$("performanceWithdraw").hidden=true;$("performanceSaveScore").hidden=false;
+}
+function clearPerformance(){
+  clearPerformanceDetail();$("performanceSummary").replaceChildren();$("performancePairResult").replaceChildren();
+  for(const id of ["performanceTask","performanceFirst","performanceSecond"]){
+    const blank=element("option","Load performance first");blank.value="";$(id).replaceChildren(blank);
+  }
+}
+const metricText=value=>value===null||value===undefined?"Unavailable":String(value);
+const modelText=metadata=>metadata?.label||(metadata?"Unknown adapter":"Legacy or unavailable");
+async function loadPerformance(){
+  clearPerformance();
+  const value=await api("/performance/summary");
+  const box=$("performanceSummary");
+  box.append(element("p",value.tasks.length+" valid model tasks in the latest "+value.terminal_sample+" terminal records"+(value.sample_truncated?" (sample limited to 100)":"")+
+    " · "+value.excluded_non_model+" other task types · "+value.invalid_samples+" inconsistent records."));
+  const groups=element("details");groups.append(element("summary","Agent and model groups ("+value.groups.length+")"));
+  for(const g of value.groups){
+    const item=element("div",undefined,"usage-row");
+    const score=g.rubric_mean?Object.entries(g.rubric_mean).map(([k,v])=>k+" "+v+"/2").join(" · "):"No rubric scores";
+    item.append(element("strong",g.agent+" · "+g.permission+" · "+modelText(g.metadata)+" · "+g.mode),
+      element("p",g.completed+" completed / "+g.failed+" failed · "+g.reviewed_completed+" reviewed · "+score),
+      element("p","Reported tokens: "+g.reported_tokens_total+" ("+g.reported_usage_count+" records) · Other accounted tokens: "+g.nonreported_accounted_tokens+" ("+g.nonreported_usage_count+" records) · Missing usage: "+g.missing_usage_count),
+      element("p","Completed median adapter ms: "+metricText(g.completed_adapter_median_ms)+" ("+g.completed_adapter_samples+" samples) · task ms: "+metricText(g.completed_wall_median_ms)+" ("+g.completed_wall_samples+" samples)"));
+    groups.append(item);
+  }
+  box.append(groups,element("h3","Matched learning observations"));
+  if(!value.learning_comparisons.length)box.append(element("p","No rated matched learning pairs yet."));
+  for(const g of value.learning_comparisons){
+    const item=element("div",undefined,"usage-row");
+    item.append(element("strong",g.agent+" · "+g.permission+" · "+modelText(g.metadata)),element("p",g.matched_distinct_inputs+" distinct matched inputs · "+g.assisted_higher+" higher / "+g.equal+" equal / "+g.assisted_lower+" lower"),
+      element("p","Mean rubric total difference (out of 6): "+g.mean_rubric_total_delta+" · reported-token difference: "+metricText(g.mean_reported_token_delta)+" ("+g.reported_token_pairs+" pairs)"));box.append(item);
+  }
+  if(value.learning_comparisons_truncated)box.append(element("p","Showing first 20 learning comparison groups."));
+  box.append(element("h3","Routing review candidates"));
+  if(!value.routing_review_candidates.length)box.append(element("p",value.invalid_samples?"Inconsistent records detected; candidate recommendations withheld.":"No consistent preference across at least three distinct rated matched inputs."));
+  for(const item of value.routing_review_candidates){
+    const row=element("div",undefined,"usage-row");
+    row.append(element("strong",item.candidate_label+" compared with "+item.comparison_label),element("p",item.permission+" · "+item.matched_distinct_inputs+" matched distinct inputs · rubric means "+item.candidate_mean_total+"/6 vs "+item.comparison_mean_total+"/6 · reviewer decision required"));box.append(row);
+  }
+  if(value.candidates_truncated)box.append(element("p","Showing first 20 review candidates."));
+  box.append(element("p","Observational results, not a controlled benchmark or fact verification. No routing change."));
+  for(const id of ["performanceTask","performanceFirst","performanceSecond"]){
+    const select=$(id);select.replaceChildren();const blank=element("option","Choose a task");blank.value="";select.append(blank);
+    for(const item of value.tasks.filter(t=>id==="performanceTask"||t.state==="completed")){
+      const opt=element("option",item.agent+" · "+item.permission+" · "+item.mode+" · "+item.task_id.slice(0,8));opt.value=item.task_id;select.append(opt);
+    }
+  }
+}
+function renderPerformanceDetail(value){
+  clearPerformanceDetail();performanceCurrent=value;
+  const t=value.task,box=$("performanceDetail");
+  box.append(element("strong",t.agent+" · "+t.state+" · "+t.mode),element("p","Adapter: "+modelText(t.usage?.metadata)+" · task elapsed ms: "+metricText(t.task_elapsed_ms)),
+    element("p","Reported tokens: "+metricText(t.usage?.reported_tokens)+" · accounted: "+metricText(t.usage?.accounted_tokens)+" · adapter ms: "+metricText(t.usage?.adapter_elapsed_ms)),
+    element("p","Review status: "+t.review_status+" · "+(t.scores?Object.entries(t.scores).map(([k,v])=>k+" "+v+"/2").join(" · "):"No current score")));
+  const inspect=element("button","Inspect original task","secondary");inspect.type="button";inspect.addEventListener("click",()=>exclusive(async()=>{await showTask(t.task_id,true);$("tasks").scrollIntoView();}));box.append(inspect);
+  if(value.reviews.length){
+    const history=element("details");history.append(element("summary","Private review history"));
+    for(const r of value.reviews)history.append(element("p","Revision "+r.revision+" · "+(r.scores?Object.entries(r.scores).map(([k,v])=>k+" "+v+"/2").join(" · "):"Withdrawn")),scrollRegion(r.note,"Private review note"));
+    box.append(history);
+  }
+  if(t.state==="completed"&&allowed("performance.review")&&t.review_count<8){
+    $("performanceReviewForm").hidden=false;
+    $("performanceWithdraw").hidden=!value.reviews.length||value.reviews[value.reviews.length-1].scores===null;
+    $("performanceSaveScore").hidden=t.review_count>=7;
+    if(t.scores)for(const [key,id] of [["correctness","performanceCorrectness"],["relevance","performanceRelevance"],["completeness","performanceCompleteness"]])$(id).value=String(t.scores[key]);
+  }
+}
+async function recordPerformance(scores){
+  if(!performanceCurrent)return;
+  const t=performanceCurrent.task,note=$("performanceNote").value;
+  if(!note.trim())throw new Error("A private review note is required.");
+  const result=await api("/performance/review",{task_id:t.task_id,expected_head:t.review_head,scores,note});
+  await loadPerformance();$("performanceTask").value=t.task_id;renderPerformanceDetail(result);notice("Performance review recorded. Routing unchanged.");
+}
+$("performanceRefresh").addEventListener("click",()=>exclusive(async()=>{await loadPerformance();notice("Performance history refreshed.");}));
+$("performanceInspectForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  clearPerformanceDetail();renderPerformanceDetail(await api("/performance/read",{task_id:$("performanceTask").value}));
+});});
+$("performanceReviewForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const values=["performanceCorrectness","performanceRelevance","performanceCompleteness"].map(id=>$(id).value);
+  if(values.some(v=>v===""))throw new Error("Select all three human rubric scores.");
+  await recordPerformance({correctness:Number(values[0]),relevance:Number(values[1]),completeness:Number(values[2])});
+});});
+$("performanceWithdraw").addEventListener("click",()=>{if(window.confirm("Withdraw the active rubric score? Review history is retained."))exclusive(()=>recordPerformance(null));});
+$("performancePairForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const box=$("performancePairResult");box.replaceChildren();
+  const r=await api("/performance/compare",{first_task_id:$("performanceFirst").value,second_task_id:$("performanceSecond").value});
+  box.append(element("strong","Comparison: "+r.kind),element("p",modelText(r.first.usage?.metadata)+" / "+modelText(r.second.usage?.metadata)),
+    element("p","Second minus first: reported tokens "+metricText(r.reported_token_delta_second_minus_first)+" · adapter ms "+metricText(r.adapter_elapsed_delta_ms_second_minus_first)),
+    element("p",r.score_delta_second_minus_first?Object.entries(r.score_delta_second_minus_first).map(([k,v])=>k+" "+v).join(" · "):"Both tasks need current human scores for a rubric difference."),
+    element("p",r.exact_result_agreement?"Exact output agreement; not verification.":"Outputs differ; not verification."),
+    element("p","No causal effect or routing change established."));
+});});
 function ordinaryModelTask(t){
   return !["skill.","plan.","learning.","task.","org.","memory.","mail.","budget.","history.","monitor.","evidence."].some(prefix=>t.permission.startsWith(prefix));
 }

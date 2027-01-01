@@ -2,6 +2,7 @@
 import sqlite3
 import re
 from contextlib import closing
+from .execution_metrics import pack_descriptor
 
 class BudgetLedger:
     def __init__(self, path, limit, *, agent_limits=None):
@@ -20,6 +21,7 @@ class BudgetLedger:
             if "task_id" not in {row[1] for row in db.execute("PRAGMA table_info(model_usage)")}:
                 db.execute("ALTER TABLE model_usage ADD COLUMN task_id TEXT")
             db.execute("CREATE UNIQUE INDEX IF NOT EXISTS model_usage_task ON model_usage(task_id) WHERE task_id IS NOT NULL")
+            db.execute("CREATE TABLE IF NOT EXISTS model_execution_metrics (usage_id INTEGER PRIMARY KEY, metadata TEXT NOT NULL, metadata_sha256 TEXT NOT NULL, elapsed_ms INTEGER)")
             db.execute("INSERT OR IGNORE INTO model_budget VALUES (1,?)", (limit,))
             if db.execute("SELECT ceiling FROM model_budget WHERE id=1").fetchone()[0] != limit:
                 raise ValueError("Existing database has a different budget")
@@ -49,11 +51,16 @@ class BudgetLedger:
             limit = db.execute("SELECT ceiling FROM model_budget WHERE id=1").fetchone()[0]
             return max(0, limit - self._used(db))
 
-    def reserve(self, agent, model, amount, *, task_id=None):
+    def reserve(self, agent, model, amount, *, task_id=None, execution_metadata=None):
         if type(amount) is not int or not 1 <= amount <= 10**12:
             raise ValueError("Invalid reservation")
         if task_id is not None and (not isinstance(task_id,str) or not re.fullmatch(r"[a-f0-9]{32}",task_id)):
             raise ValueError("Invalid task association")
+        packed=None
+        if execution_metadata is not None:
+            if task_id is None:
+                raise ValueError("Execution metadata requires task association")
+            packed=pack_descriptor(execution_metadata)
         with closing(sqlite3.connect(self._path)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             limit = db.execute("SELECT ceiling FROM model_budget WHERE id=1").fetchone()[0]
@@ -62,17 +69,24 @@ class BudgetLedger:
             cap = db.execute("SELECT ceiling FROM model_agent_limits WHERE agent=?",(agent,)).fetchone()
             if cap is not None and amount > cap[0]-self._agent_used(db,agent):
                 raise RuntimeError("Agent budget exhausted")
-            return db.execute("INSERT INTO model_usage(agent,model,reserved,state,task_id) VALUES (?,?,?,'reserved',?)",
+            reservation=db.execute("INSERT INTO model_usage(agent,model,reserved,state,task_id) VALUES (?,?,?,'reserved',?)",
                               (agent,model,amount,task_id)).lastrowid
+            if packed is not None:
+                db.execute("INSERT INTO model_execution_metrics(usage_id,metadata,metadata_sha256) VALUES (?,?,?)",(reservation,*packed))
+            return reservation
 
-    def settle(self, reservation, actual=None, *, failed=False):
+    def settle(self, reservation, actual=None, *, failed=False, elapsed_ms=None):
         if actual is not None and (type(actual) is not int or not 0 <= actual <= 10**9):
             raise ValueError("Invalid reported usage")
+        if elapsed_ms is not None and (type(elapsed_ms) is not int or not 0<=elapsed_ms<=2**53-1):
+            raise ValueError("Invalid execution duration")
         state = "failed" if failed else ("estimated" if actual is None else "reported")
         with closing(sqlite3.connect(self._path)) as db, db:
             if db.execute("UPDATE model_usage SET actual=?,state=? WHERE id=? AND state='reserved'",
                           (actual,state,reservation)).rowcount != 1:
                 raise RuntimeError("Reservation already settled or missing")
+            if elapsed_ms is not None and db.execute("UPDATE model_execution_metrics SET elapsed_ms=? WHERE usage_id=? AND elapsed_ms IS NULL",(elapsed_ms,reservation)).rowcount!=1:
+                raise RuntimeError("Execution metadata unavailable")
 
     def recovery_status(self):
         """Count estimates without exposing task text or assuming old rows are orphaned."""

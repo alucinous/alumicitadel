@@ -78,7 +78,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
             if semantic_embedder is not None and a.manager is not None and "memory.semantic" in a.permissions:
                 ops.add("memory.semantic")
         grants[a.id]=ops
-    grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read","plan.read","plan.review","skill.catalog","evidence.read","evidence.register","evidence.review","learning.read","learning.review","learning.publish","learning.publish_shared","learning.apply_review","learning.apply_feedback"}
+    grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read","plan.read","plan.review","skill.catalog","evidence.read","evidence.register","evidence.review","learning.read","learning.review","learning.publish","learning.publish_shared","learning.apply_review","learning.apply_feedback","performance.read","performance.review"}
     return SecureRuntime(org,database,grants,{"reviewer"},models=models,
                          assignments=assignments,budget=budget,agent_limits=agent_limits,skills=registry,draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum,semantic_embedder=semantic_embedder)
 
