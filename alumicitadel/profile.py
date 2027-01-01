@@ -13,6 +13,8 @@ _FIELDS = {"schema", "organization_sha256", "backend", "default_model", "docker_
 
 _V2_FIELDS = _FIELDS | {"task_model_overrides", "local_resource_policy"}
 
+_V3_FIELDS = _V2_FIELDS | {"semantic_memory"}
+
 def _local_model(name):
     return (isinstance(name, str) and bool(_MODEL.fullmatch(name))
             and name.rsplit(":",1)[-1].lower() != "cloud"
@@ -30,8 +32,8 @@ def organization_digest(org):
 
 def validate_profile(data, org):
     if (not isinstance(data, dict) or type(data.get("schema")) is not int
-            or data["schema"] not in (1, 2)
-            or set(data) != (_FIELDS if data["schema"] == 1 else _V2_FIELDS)):
+            or data["schema"] not in (1, 2, 3)
+            or set(data) != {1:_FIELDS, 2:_V2_FIELDS, 3:_V3_FIELDS}[data["schema"]]):
         raise ValueError("Invalid profile schema")
     if data["organization_sha256"] != organization_digest(org):
         raise ValueError("Profile belongs to a different organization")
@@ -60,11 +62,11 @@ def validate_profile(data, org):
     else:
         raise ValueError("Unknown backend")
     result = dict(data, agent_limits=dict(caps), model_overrides=dict(overrides))
-    if data["schema"] == 2:
+    if data["schema"] in (2, 3):
         routes = data["task_model_overrides"]
         policy = data["local_resource_policy"]
         if backend != "ollama" or not _local_model(model) or not all(_local_model(v) for v in overrides.values()):
-            raise ValueError("Schema 2 requires explicitly local Ollama settings")
+            raise ValueError("Advanced profiles require explicitly local Ollama settings")
         if not isinstance(routes, dict) or set(routes) - executors:
             raise ValueError("Invalid task routing agents")
         for agent_id, mapping in routes.items():
@@ -84,13 +86,23 @@ def validate_profile(data, org):
             raise ValueError("Invalid available RAM threshold")
         result.update(task_model_overrides={a:dict(m) for a,m in routes.items()},
                       local_resource_policy=dict(policy))
+    if data["schema"] == 3:
+        semantic = data["semantic_memory"]
+        if (not isinstance(semantic, dict) or set(semantic) != {"embedding_model"}
+                or not _local_model(semantic["embedding_model"])
+                or ":" not in semantic["embedding_model"]):
+            raise ValueError("Explicit local embedding model tag required")
+        if not any(a.manager is not None and {"memory.read","memory.semantic"} <= a.permissions
+                   for a in org.agents.values()):
+            raise ValueError("Semantic memory requires an explicitly permitted execution agent")
+        result["semantic_memory"] = dict(semantic)
     return result
 
 
 def make_profile(org, settings):
-    if not isinstance(settings, dict) or set(settings) not in (_FIELDS - {"schema", "organization_sha256"}, _V2_FIELDS - {"schema", "organization_sha256"}):
+    if not isinstance(settings, dict) or set(settings) not in (_FIELDS - {"schema", "organization_sha256"}, _V2_FIELDS - {"schema", "organization_sha256"}, _V3_FIELDS - {"schema", "organization_sha256"}):
         raise ValueError("Invalid profile settings")
-    return validate_profile({"schema": 2 if "task_model_overrides" in settings else 1, "organization_sha256": organization_digest(org), **settings}, org)
+    return validate_profile({"schema": 3 if "semantic_memory" in settings else (2 if "task_model_overrides" in settings else 1), "organization_sha256": organization_digest(org), **settings}, org)
 
 
 def load_profile(path, org):

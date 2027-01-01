@@ -1,5 +1,6 @@
 """Trusted per-agent model routing with optional durable token accounting."""
 from threading import Lock, RLock
+from contextlib import contextmanager
 from .resources import memory_snapshot
 from .models import ModelResponse
 
@@ -46,6 +47,13 @@ class ModelRouter:
             return self._generate(agent_id,prompt,task_id=task_id,permission=permission)
         if not isinstance(prompt,str) or len(prompt.encode("utf-8")) > 1200:
             raise ValueError("Low-memory profile prompt limit is 1200 UTF-8 bytes")
+        with self.local_model_slot():
+            return self._generate(agent_id,prompt,task_id=task_id,permission=permission)
+
+    @contextmanager
+    def local_model_slot(self):
+        if self._min_available_ram_mib is None:
+            raise RuntimeError("Local resource policy required")
         if not self._generation_slot.acquire(blocking=False):
             raise RuntimeError("Local model slot busy; no automatic retry")
         try:
@@ -53,7 +61,7 @@ class ModelRouter:
             if (snapshot.get("status") != "ok"
                     or snapshot["available_bytes"] < self._min_available_ram_mib * 1024**2):
                 raise RuntimeError("Available system memory below configured threshold or unavailable")
-            return self._generate(agent_id,prompt,task_id=task_id,permission=permission)
+            yield
         finally:
             self._generation_slot.release()
 

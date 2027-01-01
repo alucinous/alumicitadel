@@ -2,7 +2,9 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download the published Beta 0.1.0b1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b2` (experimental Beta 2 candidate; check GitHub Releases for publication status). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev0` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
+
+**New experimental feature:** [optional local semantic and hybrid memory retrieval](docs/semantic-memory.md) with scoped records, local-only Ollama, and shared resource accounting. Existing lexical search stays available.
 
 ## Quick start
 

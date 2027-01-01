@@ -9,6 +9,7 @@ from .skills import builtin_skills
 from .research import SourceFetcher
 from .container_model import DockerMockModel
 from .models import OllamaModel
+from .semantic import OllamaEmbedder
 from .process_model import ProcessMockModel
 from .runtime import SecureRuntime
 from .local_api import create_server
@@ -16,18 +17,20 @@ from .leases import workspace_lease
 from .profile import load_profile, validate_profile, digest
 
 def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=(), budget=8192, agent_limits=None, model_overrides=None, profile=None):
-    task_routes={}; resource_minimum=None; model_options={}
+    task_routes={}; resource_minimum=None; model_options={}; semantic_embedder=None
     if profile is not None:
         if organization is None or model is not None or docker_image is not None or research_urls or budget!=8192 or agent_limits or model_overrides:
             raise ValueError("Runtime profile requires explicit organization and no conflicting settings")
         profile=validate_profile(profile,organization)
         model=profile["default_model"];docker_image=profile["docker_image"]
         budget=profile["budget"];agent_limits=profile["agent_limits"];model_overrides=profile["model_overrides"]
-        if profile["schema"]==2:
+        if profile["schema"] in (2,3):
             resource_minimum=profile["local_resource_policy"]["min_available_ram_mib"]
             model_options={"context_window":2048,"think":False,"unload_after":True,"timeout":120}
             task_routes={(agent,permission):"ollama:"+name for agent,mapping in profile["task_model_overrides"].items()
                          for permission,name in mapping.items()}
+        if profile["schema"]==3:
+            semantic_embedder=OllamaEmbedder(profile["semantic_memory"]["embedding_model"])
     if model is not None and docker_image is not None:
         raise ValueError("Choose one backend")
     overrides=dict(model_overrides or {})
@@ -65,10 +68,12 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
             ops.update({"mail.send","mail.read","mail.ack"})
         if "memory.read" in a.permissions:
             ops.add("memory.read")
+            if semantic_embedder is not None and a.manager is not None and "memory.semantic" in a.permissions:
+                ops.add("memory.semantic")
         grants[a.id]=ops
     grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read"}
     return SecureRuntime(org,database,grants,{"reviewer"},models=models,
-                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum)
+                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum,semantic_embedder=semantic_embedder)
 
 def parse_agent_limits(values):
     caps={}

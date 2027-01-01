@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev0 — unreleased development preview
+
+- Introduce opt-in schema 3 local semantic/hybrid memory retrieval using bounded dense embeddings and semantic-weighted cosine fusion. Preserve lexical search and schema 1/2 compatibility. Require explicit agent permission and a matching profile-bound workspace.
+- Share inference RAM preflight, local model slot and durable token accounting; no automatic downloads, retry, fallback, memory writes, or task context injection.
+- Add dashboard profile export/search mode controls, synthetic CPU model evaluation and regression coverage. No release tag or registry publication.
+
 ## 0.1.0b2 — experimental Beta 2 candidate
 
 - Start the next development version after the immutable Beta release; update release links and public CI evidence.
