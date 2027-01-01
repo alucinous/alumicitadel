@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev3` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev4` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
 
 **New experimental features:** [supervised manual and AI planning](docs/planning.md) with immutable dependency graphs, separate approvals and durable step links; and [optional local semantic and hybrid memory retrieval](docs/semantic-memory.md) with scoped records, local-only Ollama, and shared resource accounting. Existing lexical search stays available.
 
@@ -138,6 +138,7 @@ maintainer-controlled PyPI process; the package is not published there by this c
 | Budget | SQLite global and optional per-agent reservations; provider-reported usage when available |
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
+| Experience and decision journal | [Opt-in supervised learning journal](docs/learning-journal.md), task-linked proposals, independent review, retained evidence revision and personal/shared publication; no automatic ordinary-memory or model-context writes |
 | Persistent evidence | [Reviewer-only task-linked ledger](docs/evidence-ledger.md), content digests, explicit source metadata and append-only review decisions; not a fact checker or memory writer |
 | Skills and evidence | [Role-scoped catalog](docs/skills-catalog.md), opt-in deterministic research, verification, traceability and data analysis with independent approval; [upstream audit](docs/repository-skills-audit.md) |
 | Process separation | Fixed mock subprocess; optional restricted Docker mock worker (actual Linux CI run passed) |

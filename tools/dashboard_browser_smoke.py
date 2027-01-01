@@ -73,7 +73,7 @@ def main():
         def key(value):
             request(prefix+"/actions",{"actions":[{"type":"key","id":"keyboard","actions":[{"type":"keyDown","value":value},{"type":"keyUp","value":value}]}]})
         with tempfile.TemporaryDirectory() as folder:
-            common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source","skill.numeric_summary","plan.propose"}
+            common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source","skill.numeric_summary","plan.propose","learning.read","learning.propose"}
             org=Organization([Agent("lead","Team lead",permissions=common|{"plan.manage"}),Agent("worker","Analyst","lead",common)])
             r=build_host(Path(folder)/"browser.sqlite3",organization=org)
             sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
@@ -91,7 +91,7 @@ def main():
                     def switch(role):
                         check("!document.getElementById('logout').disabled")
                         js("document.getElementById('logout').click()")
-                        check("!document.getElementById('login').hidden && document.querySelector('#sectionNav').hidden && document.querySelector('#welcomeSteps').children.length===0 && document.querySelector('#skillsList').children.length===0 && document.querySelector('#evidenceList').children.length===0 && document.querySelector('#parentTask').options.length===0")
+                        check("!document.getElementById('login').hidden && document.querySelector('#sectionNav').hidden && document.querySelector('#welcomeSteps').children.length===0 && document.querySelector('#skillsList').children.length===0 && document.querySelector('#evidenceList').children.length===0 && document.querySelector('#learningProposals').children.length===0 && document.querySelector('#learningJournal').children.length===0 && document.querySelector('#parentTask').options.length===0")
                         connect(role)
                     def button(label):
                         wait(lambda:js("return [...document.querySelectorAll('button')].some(b=>b.textContent===arguments[0]&&!b.disabled)",label))
@@ -160,8 +160,27 @@ def main():
                     check("document.querySelector('#evidenceDetail').textContent.includes('What source is missing?') && document.querySelectorAll('#evidenceDetail img').length===0")
                     switch("worker")
                     check("document.querySelector('#evidencePanel').hidden && document.querySelector('#evidenceList').children.length===0 && !document.querySelector('#evidenceDetail').textContent.includes('Synthetic review')")
+                    js("document.querySelector('.taskrow').click()")
+                    check("document.querySelector('#taskState').textContent==='completed'")
+                    button("Use task for learning")
+                    check("document.querySelector('#learningTaskId').value.length===32")
+                    js("document.querySelector('#learningEntryTitle').value='Synthetic learning lesson';document.querySelector('#learningContent').value='Review source <img src=x onerror=alert(1)>';document.querySelector('#learningRationale').value='Check against evidence';document.querySelector('#learningLimitations').value='Synthetic fixture only';document.querySelector('#learningProposeForm').requestSubmit()")
+                    check("document.querySelector('#status').textContent==='Learning proposal submitted for human review.' && document.querySelector('#learningDetail').textContent.includes('Pending review')")
+                    check("document.querySelector('#learningJournal').textContent.includes('No currently published references')")
                     switch("reviewer")
                     check("document.querySelector('#evidenceList').textContent.includes('Retained as reference')")
+                    js("document.querySelector('#learningProposals button').click()")
+                    check("document.querySelector('#learningDetail').textContent.includes('Supporting evidence: retain_reference')")
+                    button("Inspect supporting evidence")
+                    check("document.querySelector('#evidenceDetail').textContent.includes('Retained as reference')")
+                    js("window.confirm=()=>true;document.querySelector('#learningDecision').value='publish';document.querySelector('#learningReviewNote').value='Synthetic private learning note';document.querySelector('#learningReviewForm').requestSubmit()")
+                    check("document.querySelector('#status').textContent==='Learning review recorded. Ordinary memory unchanged.' && document.querySelector('#learningDetail').textContent.includes('Published reference')")
+                    switch("worker")
+                    check("document.querySelector('#learningJournal').textContent.includes('Synthetic learning lesson') && document.querySelector('#learningJournal').textContent.includes('Review source <img') && document.querySelectorAll('#learningJournal img').length===0")
+                    check("!document.querySelector('#learningJournal').textContent.includes('Synthetic private learning note')")
+                    switch("lead")
+                    check("document.querySelector('#learningJournal').textContent.includes('No currently published references') && !document.querySelector('#learningJournal').textContent.includes('Synthetic learning lesson')")
+                    switch("reviewer")
                     check("!document.querySelector('#draftPanel').hidden")
                     check("document.querySelector('#memoryPanel').hidden && document.querySelector('#memoryMatches').textContent==='' && !document.querySelector('#comparisonForm').hidden")
                     check("document.querySelector('#budgetContent').textContent.includes('Active routing')")

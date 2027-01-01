@@ -11,7 +11,7 @@
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="evidenceNav" href="#evidencePanel" hidden>Evidence</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="learningNav" href="#learningPanel" hidden>Learning</a><a id="evidenceNav" href="#evidencePanel" hidden>Evidence</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main id="mainContent" tabindex="-1">
@@ -94,6 +94,33 @@
       <label>Search terms<input id="memoryQuery" required maxlength="512"></label><label id="memoryModeLabel" hidden>Search method<select id="memoryMode" disabled><option value="lexical">Lexical (offline)</option><option value="semantic">Semantic (local Ollama)</option><option value="hybrid">Hybrid (local Ollama + lexical)</option></select></label><button type="submit">Search memory</button>
     </form>
     <div id="memoryMatches" aria-live="polite" class="eventlist"></div>
+  </section>
+  <section id="learningPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="learningTitle">
+    <div class="sectionhead"><div><h2 id="learningTitle">Experience and decisions</h2><p>Propose a lesson from a completed task. A human may publish a reference only against retained evidence. No automatic memory writes or context injection.</p></div><button type="button" id="learningRefresh" class="secondary">Refresh learning</button></div>
+    <form id="learningProposeForm" hidden>
+      <h3>Propose a learning entry</h3>
+      <label>Completed task ID<input id="learningTaskId" maxlength="32" pattern="[a-f0-9]{32}" required autocomplete="off"></label>
+      <div class="formgrid">
+        <label>Type<select id="learningKind"><option value="experience">Experience</option><option value="decision">Decision</option></select></label>
+        <label>Requested visibility<select id="learningScope"><option value="personal">Personal (only me)</option><option value="shared">Shared (opted-in agents)</option></select></label>
+      </div>
+      <label>Title<input id="learningEntryTitle" maxlength="128" required></label>
+      <label>Lesson or decision<textarea id="learningContent" rows="3" maxlength="2048" required></textarea></label>
+      <label>Reasoning<textarea id="learningRationale" rows="2" maxlength="1024" required></textarea></label>
+      <label>Limitations (one per line, 1–8)<textarea id="learningLimitations" rows="2" maxlength="2056" required></textarea></label>
+      <button type="submit">Submit learning proposal</button>
+    </form>
+    <div class="taskgrid">
+      <div><h3>Learning proposals</h3><div id="learningProposals" class="tasklist"></div><button type="button" id="learningOlder" class="secondary" hidden>Older proposals</button></div>
+      <div><h3 id="learningDetailHeading" tabindex="-1">Proposal detail</h3><div id="learningDetail">Select a learning proposal.</div>
+        <form id="learningReviewForm" hidden>
+          <label>Review decision<select id="learningDecision"></select></label>
+          <label>Private reviewer note<textarea id="learningReviewNote" rows="2" maxlength="1024" required></textarea></label>
+          <button type="submit">Record learning review</button>
+        </form>
+      </div>
+    </div>
+    <div id="learningJournalArea" hidden><div class="sectionhead"><div><h3>Published journal</h3><p>Only personal and shared entries backed by the same currently retained evidence revision are visible. Treat entries as unverified reference material.</p></div></div><div id="learningJournal" class="eventlist"></div><button id="learningJournalOlder" type="button" class="secondary" hidden>Older journal entries</button></div>
   </section>
   <section id="evidencePanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="evidenceTitle">
     <div class="sectionhead"><div><h2 id="evidenceTitle">Evidence ledger</h2><p>Reviewer-only references to completed approved tasks. Retention is not fact verification or a memory write.</p></div><button type="button" id="evidenceRefresh" class="secondary">Refresh evidence</button></div>

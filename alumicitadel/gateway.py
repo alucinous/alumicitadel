@@ -31,7 +31,7 @@ class TaskGateway:
     def submit(self, token, recipient, permission, description, *, parent_id=None):
         principal = self._authenticate(token)
         self._require(principal, "task.submit")
-        if principal.kind != "agent":
+        if principal.kind != "agent" or (isinstance(permission,str) and permission.startswith("learning.")):
             self._deny(principal.id, "submission_denied")
         try:
             return self._manager.submit(principal.id, recipient, permission, description, parent_id=parent_id)
@@ -95,7 +95,7 @@ class TaskGateway:
         principal = self._authenticate(token)
         self._require(principal, "task.execute")
         task = self._get_for_actor(principal, task_id)
-        if principal.kind != "agent" or principal.id != task.recipient:
+        if principal.kind != "agent" or principal.id != task.recipient or task.permission.startswith("learning."):
             self._deny(principal.id, "execution_denied")
         if task.permission.startswith("skill."):
             self._require(principal, task.permission)
