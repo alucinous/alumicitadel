@@ -12,6 +12,7 @@ from .models import OllamaModel
 from .process_model import ProcessMockModel
 from .runtime import SecureRuntime
 from .local_api import create_server
+from .leases import workspace_lease
 
 def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=(), budget=8192, agent_limits=None, model_overrides=None):
     if model is not None and docker_image is not None:
@@ -35,7 +36,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
     for a, name in overrides.items():
         adapter=OllamaModel(name)
         models["ollama:"+name]=adapter
-    bind_host_database(database,org,allow_legacy=organization is None)
+    bind_host_database(database,org)
     grants={}
     assignments={}
     for a in org.agents.values():
@@ -90,18 +91,19 @@ def main(argv=None):
     args=p.parse_args(argv)
     if not sys.stdout.isatty():
         p.error("Start in a private interactive terminal (session tokens are shown once)")
-    runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=load_organization(args.organization) if args.organization else None,research_urls=args.research_url,budget=args.budget,agent_limits=parse_agent_limits(args.agent_budget),model_overrides=parse_model_overrides(args.model_for))
-    with create_server(runtime,args.port) as server:
-        print(f"Local dashboard: http://127.0.0.1:{server.server_port}/")
-        print("Private, independent sessions (expire after 60 minutes; do not share or commit):")
-        for agent in runtime.gateway._manager.organization.agents:
-            print(f"{agent}: {runtime.provisioner.issue_agent(agent,ttl=3600)}")
-        print(f"reviewer: {runtime.provisioner.issue_human('reviewer',ttl=3600)}")
-        print("Ctrl+C to stop. Restart to issue new sessions.")
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+    with workspace_lease(args.db):
+        runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=load_organization(args.organization) if args.organization else None,research_urls=args.research_url,budget=args.budget,agent_limits=parse_agent_limits(args.agent_budget),model_overrides=parse_model_overrides(args.model_for))
+        with create_server(runtime,args.port) as server:
+            print(f"Local dashboard: http://127.0.0.1:{server.server_port}/")
+            print("Private, independent sessions (expire after 60 minutes; do not share or commit):")
+            for agent in runtime.gateway._manager.organization.agents:
+                print(f"{agent}: {runtime.provisioner.issue_agent(agent,ttl=3600)}")
+            print(f"reviewer: {runtime.provisioner.issue_human('reviewer',ttl=3600)}")
+            print("Ctrl+C to stop. Restart to issue new sessions.")
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
 
 if __name__=="__main__":
     main()

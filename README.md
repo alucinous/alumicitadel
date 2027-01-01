@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**0.1.0a1 alpha candidate (unreleased) — not production-ready.** Python 3.11+; no third-party runtime dependencies.
+**0.1.0a1 experimental alpha — not production-ready.** See the [GitHub releases](https://github.com/alucinous/alumicitadel/releases) for published artifacts. Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 
@@ -11,6 +11,7 @@ git clone https://github.com/alucinous/alumicitadel.git
 cd alumicitadel
 python -m unittest discover -s tests -v
 python -m alumicitadel.demo
+python -m alumicitadel validate
 ```
 
 The demo creates a temporary SQLite database, provisions three local identities, delegates a task, obtains independent human approval (simulated by trusted demo code), invokes a mock worker in a separate process, records the result, acknowledges a message and reads approved memory. No network connection or model download is required.
@@ -21,7 +22,7 @@ To explicitly try an already installed Ollama model on your own machine:
 python -m alumicitadel.demo --ollama qwen2.5:3b
 ```
 
-The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; offline regression tests use a synthetic loopback HTTP server; separate live-service CI verified real CPU inference.
+The operator validation command produces a sanitized report with synthetic inputs; optional service checks are explicit. The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; offline regression tests use a synthetic loopback HTTP server; separate live-service CI verified real CPU inference.
 
 ## Guided setup
 

@@ -1,4 +1,5 @@
 import json
+import hashlib
 import socket
 import subprocess
 import tempfile
@@ -55,7 +56,10 @@ class ResearchTests(unittest.TestCase):
             w=runtime.provisioner.issue_agent("worker")
             h=runtime.provisioner.issue_human("reviewer")
             task=runtime.gateway.submit(l,"worker","skill.fetch_source",URL)
-            report={"origin":URL,"requires_human_review":True}
+            digest=hashlib.sha256(b"Example Domain").hexdigest()
+            report={"origin":URL,"captured_utc":"2026-12-31T00:00:00+00:00","media_type":"text/plain",
+                    "text":"Example Domain","raw_sha256":digest,"text_sha256":digest,"truncated":False,
+                    "requires_human_review":True,"claims_verified":False,"source_authenticity_verified":False}
             with patch("alumicitadel.research.subprocess.run") as run:
                 run.return_value.stdout=json.dumps(report).encode()
                 with self.assertRaises(PermissionError):runtime.executor.run(w,task.id)

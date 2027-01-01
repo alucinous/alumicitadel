@@ -238,3 +238,6 @@ browser-smoke.png
 editor-smoke.png
 
 mobile-smoke.png
+
+# Persistent cooperative host lock (do not remove while a host is running).
+*.host.lock

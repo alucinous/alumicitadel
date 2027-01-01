@@ -12,6 +12,7 @@ from .drafts import validate_host_organization
 from .models import OllamaModel, _NoRedirect
 from .presets import catalog, get_preset, preset_names
 from .host import main as host_main
+from .validation import validate_operator
 
 def initialize(path, preset):
     path = Path(path)
@@ -54,6 +55,8 @@ def main(argv=None):
     init.add_argument("workspace",type=Path); init.add_argument("--template",choices=preset_names(),default="custom")
     doctor = commands.add_parser("doctor",help="Read-only diagnostic; optional local Ollama inventory")
     doctor.add_argument("--workspace",type=Path); doctor.add_argument("--ollama-model"); doctor.add_argument("--n8n-check",action="store_true")
+    validate = commands.add_parser("validate",help="Synthetic local smoke checks; external service checks strictly opt-in")
+    validate.add_argument("--ollama-model"); validate.add_argument("--run-ollama",action="store_true"); validate.add_argument("--n8n-check",action="store_true")
     serve = commands.add_parser("serve",help="Start the loopback dashboard in a private terminal")
     serve.add_argument("workspace",type=Path); serve.add_argument("--port",type=int,default=8765)
     serve.add_argument("--research-url",action="append",default=[])
@@ -65,6 +68,7 @@ def main(argv=None):
     for name in ("backup","restore"):
         cmd = commands.add_parser(name,help="Copy an existing managed database to a new file; stop the host first")
         cmd.add_argument("source",type=Path); cmd.add_argument("destination",type=Path)
+        if name=="restore":cmd.add_argument("--sha256",metavar="DIGEST",help="Verify the closed source snapshot against an independently retained digest")
     args = p.parse_args(argv)
     try:
         if args.command=="templates":
@@ -73,6 +77,8 @@ def main(argv=None):
             result = initialize(args.workspace,args.template)
         elif args.command=="doctor":
             result = diagnose(args.workspace,args.ollama_model,n8n_check=args.n8n_check)
+        elif args.command=="validate":
+            result=validate_operator(model=args.ollama_model,run_ollama=args.run_ollama,n8n_check=args.n8n_check)
         elif args.command=="serve":
             opts=["--db",str(args.workspace/"citadel.sqlite3"),"--organization",str(args.workspace/"organization.json"),"--port",str(args.port),"--budget",str(args.budget)]
             for key in ("ollama","docker_image"):
@@ -82,8 +88,10 @@ def main(argv=None):
             for url in args.research_url:opts.extend(["--research-url",url])
             return host_main(opts)
         else:
-            result = snapshot_database(args.source,args.destination)
+            result = snapshot_database(args.source,args.destination,expected_sha256=getattr(args,"sha256",None))
         print(json.dumps(result,indent=2))
+        if args.command=="validate" and not result["requested_checks_passed"]:
+            p.exit(1)
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         # No database contents, credentials or request bodies in diagnostic output.
         p.exit(1,f"Operation failed: {type(exc).__name__}\n")

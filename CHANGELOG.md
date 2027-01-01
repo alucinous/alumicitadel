@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.1.0a1 — unreleased alpha candidate
+## 0.1.0a1 — experimental alpha
 
+- Cooperative CLI host/backup exclusion, optional restore digest verification and stricter source report validation.
+- Sanitized operator validation with offline default and explicit local integration checks.
 - Six packaged organization presets, explicit setup and local diagnostics, direct delegation, explicit policy grants and revisioned organization drafts.
 - Independently reviewed linked follow-up tasks and scoped mailbox controls in the dashboard.
 - Operator-only SQLite snapshots with integrity checks and no overwrite; restored tasks retain their state.

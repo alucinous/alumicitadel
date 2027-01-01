@@ -1,5 +1,6 @@
 """Task lifecycle with optional transactional persistence. Caller must authenticate actor IDs externally."""
 from dataclasses import dataclass, replace
+from collections import deque
 from uuid import uuid4
 from threading import RLock
 
@@ -28,7 +29,8 @@ class TaskManager:
         self._task_store = task_store
         self._audit_store = audit_store
         self._tasks = {}
-        self._events = []
+        # Persistent mode relies on SQLite; retain only a bounded recent cache.
+        self._events = deque(maxlen=1000) if task_store is not None else []
         self._lock = RLock()
 
     def _record(self, event):
@@ -44,7 +46,7 @@ class TaskManager:
             self._events.append(event)
         else:
             self._record(event)
-        self._tasks[task.id] = task
+            self._tasks[task.id] = task
 
     def get(self, task_id):
         with self._lock:

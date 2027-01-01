@@ -14,6 +14,13 @@ Use an explicit release tag only after reviewing the selected commit. Do not mar
 
 The 0.1.0a1 candidate passed 111 offline tests across [Windows/Linux CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645984), [real Docker and Chrome smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726), and [wheel/source distribution build and install](https://github.com/alucinous/alumicitadel/actions/runs/53043645976). [Live service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) passed real Ollama CPU inference, HTTPS capture, and n8n 3.7.9 credential/workflow import and supervised execution on disposable Linux. An earlier n8n initialization failure was fixed by waiting for database readiness before importing credentials. This does not validate separate-network Windows deployments. These are evidence for the tested commit, not a published release.
 
+## Release hardening
+
+- Confirm cooperative CLI workspace lock blocks overlapping snapshot/host operations.
+- Confirm optional restore digest checking and refusal of unbound or unexpected database schema objects.
+- Validate strict source report metadata, text digest and mandatory human review.
+- Validate the installed package with the sanitized operator command.
+
 ## New operator flows
 
 - Validate packaged setup and diagnostics, preset selection, direct mailbox and independently reviewed linked follow-ups.

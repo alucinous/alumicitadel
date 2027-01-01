@@ -19,15 +19,17 @@ def validate_host_organization(org):
             raise ValueError("Too many or oversized permissions")
     return org
 
-def bind_host_database(path, organization, *, allow_legacy=False):
+def bind_host_database(path, organization):
     """Prevent accidental identity reuse when starting a different organization."""
     data=organization_data(validate_host_organization(organization))
     data["agents"].sort(key=lambda a:a["id"])
     digest=hashlib.sha256(json.dumps(data,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     with closing(sqlite3.connect(str(path))) as db, db:
         db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1").fetchone():
+            raise ValueError("Unexpected database schema objects")
         existing={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if "host_organization" not in existing and existing and not allow_legacy:
+        if "host_organization" not in existing and existing:
             raise ValueError("Use a new dedicated database for this organization")
         db.execute("CREATE TABLE IF NOT EXISTS host_organization (id INTEGER PRIMARY KEY CHECK(id=1), fingerprint TEXT NOT NULL)")
         db.execute("INSERT OR IGNORE INTO host_organization VALUES (1,?)",(digest,))

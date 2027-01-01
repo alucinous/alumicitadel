@@ -75,14 +75,14 @@ For example:
 ```bash
 python -m alumicitadel backup citadel-workspace/citadel.sqlite3 snapshot.sqlite3
 python -m alumicitadel init restored-workspace --template corporation
-python -m alumicitadel restore snapshot.sqlite3 restored-workspace/citadel.sqlite3
+python -m alumicitadel restore snapshot.sqlite3 restored-workspace/citadel.sqlite3 --sha256 YOUR_SAVED_SHA256
 python -m alumicitadel doctor --workspace restored-workspace
 ```
 
 Use the original organization configuration in the restored workspace, not
 a changed preset. Restart with the original budget settings. Backup and restore
 both use the SQLite snapshot API, verify database integrity, report SHA-256,
-and refuse to overwrite any existing file. They do not copy authorization
+and refuse to overwrite any existing file. Replace YOUR_SAVED_SHA256 with the digest from the backup report; a mismatch leaves the destination untouched. New CLI hosts and snapshot commands also coordinate via a cooperative lock, but older or embedded runtimes must still be stopped manually. They do not copy authorization
 sessions or active OS execution leases. A restored running task stays running
 until independently recovered as failed; it is never automatically retried.
 Do not run the original and a restored copy concurrently with real workloads.
@@ -112,3 +112,19 @@ logging.
 
 Esta é uma versão experimental, não uma solução de produção para dados
 confidenciais ou execução de código não confiável.
+
+
+## Operator validation report (Windows, Linux, macOS)
+
+```bash
+python -m alumicitadel validate
+python -m alumicitadel validate --ollama-model qwen2.5:3b --n8n-check
+```
+
+The first command is completely offline, using a disposable synthetic database.
+The second checks the explicitly named model in local inventory and n8n
+readiness. If you have configured Ollama for fully local operation and want
+to run one real synthetic inference, add `--run-ollama` (the model must already
+be installed). No model download is performed. The JSON summary omits session
+tokens, task content, and raw errors. n8n readiness is **not** workflow execution;
+validate that independently in a disposable compatible instance.

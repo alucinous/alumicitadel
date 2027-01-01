@@ -1,3 +1,47 @@
-# Security
+# Security policy — experimental alpha
 
-This is an experimental framework, not a security sandbox. Actor identifiers must be authenticated by a trusted caller. Do not expose the current API to untrusted clients or execute arbitrary tools based on model output. Report vulnerabilities privately using GitHub's private vulnerability reporting if enabled; otherwise contact the maintainer privately. Never include credentials in public issues.
+AlumiCitadel is a local-first supervised orchestration preview, **not** a
+production authentication system or a sandbox for arbitrary untrusted code.
+Use synthetic, non-sensitive data in the alpha and private workspace folders.
+
+## Supported version and scope
+
+The first alpha, 0.1.0a1, is a development preview, not a supported production
+deployment. Security fixes are applied to the current development branch.
+There is no security response SLA. Do not expose the loopback API publicly.
+
+## Trust boundaries and controls
+
+- Trusted host code provisions independent, expiring in-memory bearer sessions.
+  The API does not provision identities, bind externally, or use browser storage.
+- Direct delegation, explicit policy grants, independent human approval,
+  per-task execution leases and transactional state changes supervise actions.
+  Linked tasks do not inherit approval or access.
+- Models return text only. No automatic shell, filesystem or network tool
+  execution from model output. The default runtime uses a fixed mock.
+- Optional Docker isolation is for a fixed trusted mock, not arbitrary code.
+  The optional research skill accepts an explicit host URL allowlist and
+  vetted public IPv4 HTTPS; it validates the returned text fingerprint and
+  mandatory human review. Content is untrusted and claims are not verified.
+- SQLite files and backups are plaintext. Keep the folder private; do not
+  open untrusted database files, delete lease files while in use, or use
+  network/shared filesystems. Current CLI hosts and snapshot commands
+  coordinate through an exclusive cooperative lease; this is not a defense
+  against malicious same-user processes or older/non-cooperating hosts.
+- Local Ollama inference is explicitly selected by the operator. Configure
+  the Ollama server itself to disable cloud features if offline operation is
+  required. Token estimates are not guaranteed hard provider quotas.
+
+See [runtime notes](docs/runtime.md) and [operator guide](docs/operator-guide.md)
+for current limits. The host, local model service, OS and installed code must
+be trusted. No claim of third-party security audit, XSS-proofing under arbitrary
+configuration, production sandboxing or confidentiality from the local OS user.
+
+## Report privately
+
+Use GitHub's private vulnerability reporting if enabled, or contact the
+maintainer privately. Include the affected version/commit, a minimal synthetic
+reproduction, expected vs observed behavior, and impact. Never post credentials,
+real task data or exploit details in public issues. Do not test against other
+people's systems without authorization. Ordinary bugs and documentation
+feedback can use public issues with redacted synthetic details.

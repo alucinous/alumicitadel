@@ -116,7 +116,7 @@ Use the inactive sample workflows in [integrations/n8n](../integrations/n8n/READ
 
 ## Organization drafts and custom hosts
 
-A configured human reviewer with `org.edit` can read and save the persistent draft via `/organization/draft` and `/organization/draft/save` (revision and organization fields). Save validates the hierarchy, IDs, reserved reviewer identity, role/permission bounds and optimistic revision. The browser editor adds, edits, reassigns and removes draft agents; it can export a saved JSON. Neither a draft nor an export changes active agent identities, assignments, policies, tasks or sessions. Start a new dedicated database with the export and `--organization`. The sample host fingerprints the organization and prevents opening its database with a different one. Legacy dedicated default-host databases can be migrated; do not use unrelated runtime databases. The host derives conservative operation grants from configured hierarchy and known permissions; it does not authorize arbitrary plugins.
+A configured human reviewer with `org.edit` can read and save the persistent draft via `/organization/draft` and `/organization/draft/save` (revision and organization fields). Save validates the hierarchy, IDs, reserved reviewer identity, role/permission bounds and optimistic revision. The browser editor adds, edits, reassigns and removes draft agents; it can export a saved JSON. Neither a draft nor an export changes active agent identities, assignments, policies, tasks or sessions. Start a new dedicated database with the export and `--organization`. The sample host fingerprints the organization and prevents opening its database with a different one. Unbound nonempty databases are now refused, even for the default host. Keep old files unchanged and use a new dedicated database unless a separate migration has been reviewed. Unexpected SQL triggers/views are refused by the sample host. The host derives conservative operation grants from configured hierarchy and known permissions; it does not authorize arbitrary plugins.
 
 ## Opt-in external research
 
@@ -153,3 +153,28 @@ a provider's reported count stays below it; overage blocks later reservations.
 Agent/session/model configuration remains trusted host-controlled. Backup and
 restore are explicit operator commands, not HTTP operations. Use a stopped
 host, a new destination, and the original organization and budget settings.
+
+
+## Alpha hardening
+
+The CLI host and explicit snapshot commands acquire a cooperative workspace
+lease. They cannot overlap for the same resolved database when all processes
+use this version. Existing per-task execution leases are unchanged.
+Do not remove lock files while in use. The low-level trusted embedding API
+does not automatically hold a host lease: embedders must manage lifecycle,
+and backups must be made while their runtimes are stopped.
+
+Snapshots from trusted databases can be restored with an independently saved
+SHA-256; the command denies mismatch and existing destinations. It refuses
+unexpected triggers/views and unbound database files. No integrity mechanism
+authenticates data from an untrusted producer.
+
+The source-capture alpha uses only vetted public IPv4 connections (DNS results
+are checked for non-public addresses, including IPv6; IPv6-only sources are
+unsupported). The parent process revalidates exact report fields, the UTC
+timestamp, the text digest and all mandatory unverified/review flags.
+The raw digest records capture-time bytes, not a claim of source authenticity.
+Persistent task mode holds task bodies in SQLite rather than duplicating them
+indefinitely in the process; the in-process event cache is limited to 1,000.
+The on-disk task/security history remains unbounded; monitor storage and
+archive workspaces intentionally. No production DoS protections are implied.

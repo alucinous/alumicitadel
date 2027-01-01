@@ -47,9 +47,11 @@ def public_address(host):
         if (not addr.is_global or addr.is_multicast or addr.is_reserved or addr.is_loopback
             or addr.is_link_local or getattr(addr,"ipv4_mapped",None) is not None):
             raise PermissionError("Non-public address denied")
-        addresses.append(str(addr))
+        # Only connect using IPv4 in this alpha. IPv6 transition/NAT64
+        # addresses may be translated to a different network by local routing.
+        if addr.version==4:addresses.append(str(addr))
     if not addresses:
-        raise OSError("No public address")
+        raise OSError("No supported public IPv4 address")
     return addresses[0]
 
 class _PinnedHTTPS(http.client.HTTPSConnection):
@@ -117,6 +119,30 @@ def capture_public_source(url):
             "text":text,"truncated":truncated,"requires_human_review":True,
             "claims_verified":False,"source_authenticity_verified":False}
 
+def validate_report(report,url):
+    keys={"origin","captured_utc","media_type","raw_sha256","text_sha256","text","truncated",
+          "requires_human_review","claims_verified","source_authenticity_verified"}
+    if not isinstance(report,dict) or set(report)!=keys or report["origin"]!=url:
+        raise ValueError("Invalid source report")
+    if report["requires_human_review"] is not True or report["claims_verified"] is not False or report["source_authenticity_verified"] is not False:
+        raise ValueError("Source review status invalid")
+    if type(report["truncated"]) is not bool or report["media_type"] not in ("text/plain","text/markdown","text/html","application/json"):
+        raise ValueError("Source metadata invalid")
+    text=report["text"]
+    if not isinstance(text,str) or not text.strip() or len(text)>_MAX_TEXT:
+        raise ValueError("Source text invalid")
+    for key in ("raw_sha256","text_sha256"):
+        if not isinstance(report[key],str) or not re.fullmatch(r"[0-9a-f]{64}",report[key]):
+            raise ValueError("Source fingerprint invalid")
+    if hashlib.sha256(text.encode("utf-8")).hexdigest()!=report["text_sha256"]:
+        raise ValueError("Source text integrity mismatch")
+    if not isinstance(report["captured_utc"],str):
+        raise ValueError("Invalid source timestamp")
+    stamp=datetime.fromisoformat(report["captured_utc"])
+    if stamp.utcoffset()!=timezone.utc.utcoffset(stamp):
+        raise ValueError("Expected UTC source timestamp")
+    return report
+
 class SourceFetcher:
     def __init__(self,urls):
         urls=tuple(urls)
@@ -137,9 +163,7 @@ class SourceFetcher:
         if len(result.stdout)>100000:
             raise ValueError("Source report too large")
         report=json.loads(result.stdout)
-        if not isinstance(report,dict) or report.get("origin")!=url or report.get("requires_human_review") is not True:
-            raise ValueError("Invalid source report")
-        return json.dumps(report,ensure_ascii=True)
+        return json.dumps(validate_report(report,url),ensure_ascii=True)
 
 if __name__=="__main__":
     if sys.argv[1:]!=["--worker"]:

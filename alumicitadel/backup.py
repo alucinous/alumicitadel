@@ -5,12 +5,17 @@ import hashlib
 import os
 import sqlite3
 import time
+import re
+import hmac
+from .leases import workspace_lease
 
 _REQUIRED = {"host_organization", "tasks", "task_events", "mail", "memories", "model_budget", "model_usage"}
 
 def _validate(db):
     # Read-only inspection: no triggers or extension loading.
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1").fetchone():
+        raise ValueError("Unexpected database schema objects")
     if not _REQUIRED <= tables:
         raise ValueError("Not a supported managed AlumiCitadel database")
     if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
@@ -24,7 +29,14 @@ def inspect_database(path):
         return {"integrity": "ok", "bytes": path.stat().st_size,
                 "running_tasks": db.execute("SELECT COUNT(*) FROM tasks WHERE json_extract(body,'$.state')='running'").fetchone()[0]}
 
-def snapshot_database(source, destination):
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024*1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def snapshot_database(source, destination, *, expected_sha256=None):
     """Copy consistently using SQLite backup, into a new private file only.
 
     Intended for a stopped local host. A running task is preserved, not retried.
@@ -34,6 +46,22 @@ def snapshot_database(source, destination):
     destination = Path(destination)
     if not destination.parent.is_dir():
         raise ValueError("Destination parent must exist")
+    if destination.exists() or destination.is_symlink() or source == destination.resolve():
+        raise FileExistsError("Destination already exists")
+    if expected_sha256 is not None and (not isinstance(expected_sha256,str) or not re.fullmatch(r"[0-9a-fA-F]{64}",expected_sha256)):
+        raise ValueError("Invalid expected SHA-256")
+    # Cooperating current-version hosts cannot run against either file.
+    # O_EXCL inside the lease remains the final no-overwrite guard.
+    with workspace_lease(source), workspace_lease(destination):
+        if expected_sha256 is not None:
+            # Verified snapshot input must be a closed, self-contained file.
+            if any(Path(str(source)+suffix).exists() for suffix in ("-wal","-shm","-journal")):
+                raise ValueError("Expected a closed snapshot without SQLite sidecars")
+            if not hmac.compare_digest(_file_sha256(source),expected_sha256.lower()):
+                raise ValueError("Snapshot SHA-256 mismatch")
+        return _snapshot_locked(source,destination)
+
+def _snapshot_locked(source, destination):
     # Exclusive creation refuses existing files, links, and accidental same path.
     fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     os.close(fd)
@@ -50,11 +78,7 @@ def snapshot_database(source, destination):
                 src.backup(dst,pages=128,progress=progress,sleep=0.05)
                 dst.execute("PRAGMA trusted_schema=OFF")
                 _validate(dst)
-        digest = hashlib.sha256()
-        with destination.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024*1024), b""):
-                digest.update(chunk)
-        report = {"sha256": digest.hexdigest(), **inspect_database(destination)}
+        report = {"sha256": _file_sha256(destination), **inspect_database(destination)}
         created = False
         return report
     finally:

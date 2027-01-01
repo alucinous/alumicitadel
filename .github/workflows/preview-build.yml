@@ -29,6 +29,7 @@ jobs:
           "$RUNNER_TEMP/citadel-preview/bin/python" -m pip install --no-deps dist/*.whl
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/citadel-preview/bin/python" -m alumicitadel.demo
+          "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" validate
           "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" templates
           "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" init "$RUNNER_TEMP/operator-workspace" --template sports_club
           "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" doctor --workspace "$RUNNER_TEMP/operator-workspace"
