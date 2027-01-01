@@ -1,0 +1,120 @@
+name: Publish verified alpha
+on:
+  push:
+    branches: [main]
+    paths: ["release/alpha.json"]
+permissions:
+  contents: read
+concurrency:
+  group: alumicitadel-alpha-publication
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      target: ${{ steps.manifest.outputs.target }}
+      tag: ${{ steps.manifest.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify explicit release request and candidate workflow evidence
+        id: manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest=release/alpha.json
+          jq -e '.version=="0.1.0a1" and (.target|test("^[a-f0-9]{40}$")) and (.runs|keys==["browser","live","package","tests"]) and ([.runs[]|type=="number" and .>0]|all)' "$manifest" >/dev/null
+          target="$(jq -r .target "$manifest")"
+          tag="v$(jq -r .version "$manifest")"
+          for pair in 'tests:Tests' 'browser:Integration smoke' 'live:Live service integrations' 'package:Preview package'; do
+            key="${pair%%:*}"
+            name="${pair#*:}"
+            run_id="$(jq -r ".runs.$key" "$manifest")"
+            gh api "repos/$GH_REPO/actions/runs/$run_id" | jq -e --arg sha "$target" --arg name "$name" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .name==$name and .status=="completed" and .conclusion=="success"' >/dev/null
+          done
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "All four workflow runs verified for $target"
+      - name: Download only the verified package build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_run="$(jq -r .runs.package release/alpha.json)"
+          out="$RUNNER_TEMP/alpha-release"
+          gh run download "$package_run" --name alumicitadel-alpha-candidate --dir "$out"
+          cp release/alpha-notes.md "$out/RELEASE_NOTES.md"
+          cd "$out"
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          expected={"dist/alumicitadel-0.1.0a1-py3-none-any.whl","dist/alumicitadel-0.1.0a1.tar.gz"}
+          seen=set()
+          for line in Path("SHA256SUMS.txt").read_text().splitlines():
+              digest, filename=line.split("  ",1)
+              if filename not in expected or filename in seen or len(digest)!=64:
+                  raise SystemExit("Unexpected package checksum entry")
+              if hashlib.sha256(Path(filename).read_bytes()).hexdigest()!=digest:
+                  raise SystemExit("Package integrity mismatch")
+              seen.add(filename)
+          if seen!=expected:
+              raise SystemExit("Missing release assets")
+          print("Verified wheel and source archive against CI hashes")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-alpha-release-assets
+          path: |
+            ${{ runner.temp }}/alpha-release/dist/alumicitadel-0.1.0a1-py3-none-any.whl
+            ${{ runner.temp }}/alpha-release/dist/alumicitadel-0.1.0a1.tar.gz
+            ${{ runner.temp }}/alpha-release/SHA256SUMS.txt
+            ${{ runner.temp }}/alpha-release/RELEASE_NOTES.md
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-alpha-release-assets
+          path: verified
+      - name: Publish prerelease without rewriting an existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ needs.verify.outputs.target }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" =~ ^[a-f0-9]{40}$ && "$TAG" == "v0.1.0a1" ]]
+          cd verified
+          sha256sum --check SHA256SUMS.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing automatic modification"
+            exit 1
+          fi
+          if ref="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha' 2>/dev/null)"; then
+            [[ "$ref" == "$TARGET" ]] || { echo "Existing tag points elsewhere"; exit 1; }
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$TARGET" --jq '.ref'
+          fi
+          gh release create "$TAG" --verify-tag --prerelease --latest=false \
+            --title "AlumiCitadel 0.1.0a1 — Experimental Alpha" \
+            --notes-file RELEASE_NOTES.md \
+            dist/alumicitadel-0.1.0a1-py3-none-any.whl \
+            dist/alumicitadel-0.1.0a1.tar.gz SHA256SUMS.txt
+          gh release view "$TAG" --json url,isPrerelease,isDraft,tagName,assets | jq -e 'select(.isPrerelease==true and .isDraft==false and (.assets|length)==3)'
