@@ -101,9 +101,9 @@ class TaskGateway:
             self._require(principal, task.permission)
         return principal
 
-    def _start_execution(self, token, task_id):
+    def _start_execution(self, token, task_id, *, before_start=None):
         principal = self._authorize_execution(token, task_id)
-        return principal, self._manager.transition(task_id, principal.id, "start")
+        return principal, self._manager.transition(task_id, principal.id, "start", before_start=before_start)
 
     def transition(self, token, task_id, action):
         principal = self._authenticate(token)

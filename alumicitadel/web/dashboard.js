@@ -35,7 +35,7 @@ function reset(message="",focus=true) {
   $("learningPanel").hidden=true;$("learningNav").hidden=true;$("learningProposals").replaceChildren();
   $("learningProposeForm").reset();$("learningProposeForm").hidden=true;$("learningOlder").hidden=true;
   $("learningJournalArea").hidden=true;$("learningJournal").replaceChildren();$("learningJournalOlder").hidden=true;
-  clearLearningDetail();
+  clearLearningDetail();$("learningFeedbackSummary").replaceChildren();$("learningFeedbackArea").hidden=true;
   evidenceCurrent=null;evidenceNext=null;
   $("evidencePanel").hidden=true;$("evidenceNav").hidden=true;$("evidenceList").replaceChildren();
   $("evidenceRegisterForm").reset();$("evidenceRegisterForm").hidden=true;$("evidenceOlder").hidden=true;
@@ -218,6 +218,8 @@ async function refreshLearning(before=null){
   $("learningPanel").hidden=!enabled;$("learningNav").hidden=!enabled;
   $("learningProposeForm").hidden=!enabled||session.kind!=="agent"||!allowed("learning.propose");
   $("learningJournalArea").hidden=!enabled||session.kind!=="agent";
+  $("learningFeedbackArea").hidden=!enabled||session.kind!=="human"||!allowed("learning.apply_feedback");
+  $("learningFeedbackSummary").replaceChildren();
   const list=$("learningProposals");list.replaceChildren();learningNext=null;$("learningOlder").hidden=true;clearLearningDetail();
   if(before===null||!enabled){$("learningJournal").replaceChildren();journalNext=null;$("learningJournalOlder").hidden=true;}
   if(!enabled)return;
@@ -402,6 +404,93 @@ async function refreshRunning(){
   }
   return running;
 }
+function ordinaryModelTask(t){
+  return !["skill.","plan.","learning.","task.","org.","memory.","mail.","budget.","history.","monitor.","evidence."].some(prefix=>t.permission.startsWith(prefix));
+}
+async function renderLearningUse(t,detail,actions){
+  const human=session.kind==="human"&&allowed("learning.apply_review");
+  const agent=session.kind==="agent"&&t.recipient===session.id&&allowed("learning.apply")&&allowed("learning.read");
+  if((!human&&!agent)||!ordinaryModelTask(t))return;
+  const packet=await api("/learning/use/read",{task_id:t.id});
+  if(packet.state==="none"&&(!agent||t.state!=="approved"))return;
+  const panel=element("section",undefined,"task-trace");panel.id="taskLearningUse";
+  const heading=element("h4","Reviewed learning context");panel.append(heading);
+  detail.append(panel);
+  if(packet.state==="none"){
+    panel.append(element("p","Optional: find matching published references and request independent approval for their use. Ordinary execution remains unchanged."));
+    const find=element("button","Find reviewed references","secondary");find.type="button";panel.append(find);
+    const area=element("div");area.id="learningUseSuggestions";panel.append(area);
+    find.addEventListener("click",()=>exclusive(async()=>{
+      area.replaceChildren();
+      const result=await api("/learning/use/suggest",{task_id:t.id});
+      area.append(element("p","Matched terms in up to "+result.scanned+" recent visible references; results are not verified facts."));
+      if(!result.suggestions.length){area.append(element("p","No bounded matching references."));return;}
+      const form=element("form");form.id="learningUseRequest";
+      const choices=[];
+      for(const ref of result.suggestions){
+        const label=element("label");
+        const input=element("input");input.type="checkbox";
+        label.append(input,document.createTextNode(" "+ref.title+" ("+ref.scope+")"));
+        form.append(label,scrollRegion(ref.content,"Reference content"),scrollRegion(ref.limitations.join("\n"),"Reference limitations"));
+        choices.push([input,{entry_id:ref.entry_id,review_head:ref.review_head}]);
+      }
+      form.append(element("p","Choose one or two references. The complete model prompt must fit 1,200 UTF-8 bytes."));
+      const submit=element("button","Request reference use");submit.type="submit";form.append(submit);
+      form.addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+        const references=choices.filter(([input])=>input.checked).map(([,ref])=>ref);
+        if(references.length<1||references.length>2)throw new Error("Choose one or two references.");
+        await api("/learning/use/request",{task_id:t.id,references});await refresh();notice("Reference use requested for independent review.");
+      });});
+      area.append(form);
+    }));
+    return;
+  }
+  panel.append(element("p","Context status: "+packet.state),element("p","Prior references are unverified data. An approved context does not change permissions or make model output reliable."));
+  if(packet.prompt!==null)panel.append(element("p","Exact proposed model prompt"),scrollRegion(packet.prompt,"Exact proposed model prompt"));
+  if(human&&((packet.state==="pending"||packet.state==="approved")&&t.state==="approved")){
+    const form=element("form");const label=element("label","Private context review note");
+    const note=element("textarea");note.id="learningUseReviewNote";note.required=true;note.maxLength=1024;label.append(note);form.append(label);
+    const decisions=packet.state==="pending"?[["approve","Approve reference use"],["reject","Reject reference use"]]:[["revoke","Revoke reference use"]];
+    for(const [decision,title] of decisions){
+      const b=element("button",title);b.type="submit";b.value=decision;form.append(b);
+    }
+    form.addEventListener("submit",e=>{e.preventDefault();const decision=e.submitter?.value;if(!decision)return;
+      if(decision==="approve"&&!window.confirm("Approve exactly this bounded model prompt for this task? References remain unverified."))return;
+      exclusive(async()=>{await api("/learning/use/review",{task_id:t.id,expected_head:packet.review_head,decision,note:note.value});await refresh();notice("Reference review recorded.");});
+    });panel.append(form);
+  }
+  if(agent&&t.state==="approved"&&packet.state==="approved"){
+    const b=element("button","Execute with reviewed references");b.type="button";
+    b.addEventListener("click",()=>{if(!window.confirm("Execute this task with the exact reviewed reference context? No automatic retry."))return;exclusive(async()=>{
+      await api("/tasks/run-with-learning",{task_id:t.id,packet_id:packet.packet_id});await refresh();notice("Execution with reviewed references completed.");
+    });});actions.append(b);
+  }
+  if(packet.state==="used"){
+    panel.append(element("p","Context recorded at task start. This does not prove successful inference or correct output."));
+    if(packet.feedback_outcome)panel.append(element("p","Human feedback: "+packet.feedback_outcome+" · "+packet.feedback_issue));
+    else if(human&&allowed("learning.apply_feedback")&&["completed","failed"].includes(t.state)){
+      const form=element("form"),outLabel=element("label","Reference usefulness"),out=element("select");
+      out.id="learningUseOutcome";for(const i of ["helpful","not_helpful","inconclusive"]){const o=element("option",i.replace("_"," "));o.value=i;out.append(o);}outLabel.append(out);
+      const issueLabel=element("label","Issue classification"),issue=element("select");issue.id="learningUseIssue";
+      for(const i of ["none","incorrect_fact","irrelevant","missing_context","format","other"]){const o=element("option",i.replace("_"," "));o.value=i;issue.append(o);}issueLabel.append(issue);
+      const noteLabel=element("label","Private feedback note"),note=element("textarea");note.id="learningUseFeedbackNote";note.required=true;note.maxLength=1024;noteLabel.append(note);
+      const b=element("button","Record outcome feedback");b.type="submit";form.append(outLabel,issueLabel,noteLabel,b);
+      form.addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+        if((out.value==="not_helpful")!==(issue.value!=="none"))throw new Error("Select an issue only for not helpful feedback.");
+        await api("/learning/use/feedback",{task_id:t.id,packet_id:packet.packet_id,outcome:out.value,issue:issue.value,note:note.value});
+        await refresh();notice("Human outcome feedback recorded.");
+      });});panel.append(form);
+    }
+  }
+}
+$("learningFeedbackRefresh").addEventListener("click",()=>exclusive(async()=>{
+  const area=$("learningFeedbackSummary");area.replaceChildren();
+  const value=await api("/learning/use/summary");
+  area.append(element("p",value.reviewed+" reviewed applications"+(value.truncated?" (bounded recent sample)":"")));
+  for(const [key,count] of Object.entries(value.outcomes))area.append(element("p",key.replace("_"," ")+": "+count));
+  area.append(element("p","Repeated reviewer issue labels: "+(value.recurring_issues.join(", ")||"None")));
+  area.append(element("p","Reviewer labels are not causal evidence or model accuracy measurements."));
+}));
 async function showTask(id,focus=false){
   const t=await api("/tasks/read",{task_id:id});selected=id;renderRows();
   const state=$("taskState");state.textContent=t.state;state.dataset.state=t.state;state.hidden=false;
@@ -445,6 +534,7 @@ async function showTask(id,focus=false){
     b.addEventListener("click",()=>{if(!expiryCheck())return;$("evidenceTaskId").value=t.id;$("evidencePanel").scrollIntoView();$("evidenceTaskId").focus();});
     actions.append(b);
   }
+  await renderLearningUse(t,detail,actions);
   if(focus)$("detailHeading").focus();
 }
 $("submitForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{

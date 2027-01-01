@@ -40,11 +40,13 @@ class TaskManager:
             self._task_store.append_event(event)
         self._events.append(event)
 
-    def _save(self, task, event, revision=None):
+    def _save(self, task, event, revision=None, *, before_save=None):
         if self._task_store is not None:
-            self._task_store.save(task, event, revision)
+            self._task_store.save(task, event, revision, before_save=before_save)
             self._events.append(event)
         else:
+            if before_save is not None:
+                raise RuntimeError("Start callback requires persistent storage")
             self._record(event)
             self._tasks[task.id] = task
 
@@ -112,7 +114,7 @@ class TaskManager:
                           "permission":t.permission,"state":t.state,"parent_id":t.parent_id}
                          for t in self._tasks.values() if t.state=="running")[:limit]
 
-    def transition(self, task_id, actor, action, *, approved_by=None, result=None):
+    def transition(self, task_id, actor, action, *, approved_by=None, result=None, before_start=None):
         with self._lock:
             if self._task_store is not None:
                 task, revision = self._task_store.load(task_id)
@@ -138,7 +140,9 @@ class TaskManager:
                 raise PermissionError("Delegation denied")
             if result is not None and (action != "complete" or not isinstance(result, str) or len(result.encode("utf-8")) > 1048576):
                 raise ValueError("Invalid result")
+            if before_start is not None and action!="start":
+                raise ValueError("Callback only allowed at start")
             updated = replace(task, state=rule[1], result=result)
-            self._save(updated, Event(task.id, approved_by if approved_by is not None else actor, action), revision)
+            self._save(updated, Event(task.id, approved_by if approved_by is not None else actor, action), revision, before_save=before_start)
             return updated
 

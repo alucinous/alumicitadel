@@ -26,6 +26,13 @@ def create_server(runtime, port=0):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     operations = {
+        "/learning/use/suggest": ({"task_id":_string},lambda t,d: runtime.learning_use.suggest(t,**d)),
+        "/learning/use/request": ({"task_id":_string,"references":lambda x:isinstance(x,list)},lambda t,d: runtime.learning_use.request(t,**d)),
+        "/learning/use/read": ({"task_id":_string},lambda t,d: runtime.learning_use.read(t,**d)),
+        "/learning/use/review": ({"task_id":_string,"expected_head":_string,"decision":_string,"note":_string},lambda t,d: runtime.learning_use.review(t,**d)),
+        "/learning/use/feedback": ({"task_id":_string,"packet_id":_string,"outcome":_string,"issue":_string,"note":_string},lambda t,d: runtime.learning_use.feedback(t,**d)),
+        "/learning/use/summary": ({},lambda t,d: runtime.learning_use.summary(t)),
+        "/tasks/run-with-learning": ({"task_id":_string,"packet_id":_string},lambda t,d: {"result":runtime.executor.run_with_learning(t,**d)}),
         "/learning/propose": ({"task_id":_string,"kind":_string,"scope":_string,"title":_string,"content":_string,
                                  "rationale":_string,"limitations":lambda x:isinstance(x,list)},lambda t,d: runtime.learning.propose(t,**d)),
         "/learning/proposals": ({"limit":_integer,"before":lambda x:x is None or _integer(x)},lambda t,d: runtime.learning.proposals(t,**d)),

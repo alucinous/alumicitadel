@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev5 — unreleased development preview
+
+- Add opt-in task-specific suggestions from current visible learning publications, bounded lexical matching, and immutable reference-use requests after independent task approval.
+- Require separate human approval of the exact bounded prompt; revalidate task, publication and evidence revisions atomically with task start. Explicit execution uses the existing model route and budget, without automatic retry or fallback. Ordinary execution remains unchanged.
+- Add private human feedback with scoped outcome labels, bounded reviewer summaries and recurring issue labels. No automatic knowledge publication, model training or permissions changes. Preserve Beta 2 and existing profiles.
+
 ## 0.1.0b3.dev4 — unreleased development preview
 
 - Add opt-in structured experience and decision proposals from independently approved, completed tasks, with bounded content and limitations, immutable scope, and append-only human review.

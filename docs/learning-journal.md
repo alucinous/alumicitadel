@@ -78,5 +78,6 @@ Use the existing session authentication mechanism; never share session tokens.
 | `/learning/review` | `proposal_id`, `expected_head`, `decision` (needs_revision/reject/publish/revoke), `note`, `evidence_id`, `evidence_head` (both null unless publishing) |
 
 No publication changes permissions, routing, task state, ordinary memory, or model prompts.
+The separate opt-in [supervised application workflow](learning-application.md) can explicitly request and use a published reference for one independently reviewed model task. Publication alone does not authorize that use.
 Publication means a human retained a bounded reference under the indicated scope, not
 that the reference is true, safe as an instruction, or suitable for autonomous execution.
