@@ -42,7 +42,7 @@ planning works with the offline mock.
    No inference is triggered by creating a plan request.
 3. The coordinator explicitly imports a completed planning task's result.
    The result must be a bounded JSON object with only a `steps` field; model
-   proposals are limited to three steps. Invalid JSON, extra fields, forbidden
+   proposals are limited to three steps. The model selects short assignment IDs; the host resolves those IDs to the exact per-request recipient/permission pairs. The Ollama adapter requests structured JSON with temperature zero for planning only. Invalid JSON, extra fields, forbidden
    assignments, cycles or unknown dependencies are rejected. A malformed
    proposal remains an unimported draft and can be discarded. Discard does
    **not** cancel the separate planning task, which has its own lifecycle.
@@ -100,3 +100,5 @@ timing without logging proposal text or credentials. The CI workflow downloads
 the public model only on its disposable runner; the application never does.
 The small evaluation is not a general benchmark, and does not validate
 performance on an individual user's hardware.
+
+Initial CI found two temporary SQLite test connections left open on Windows and two real model proposals selecting unauthorized assignments. The import correctly refused both ([first evaluation](https://github.com/alucinous/alumicitadel/actions/runs/53206008862)). The follow-up closes fixture connections and uses constrained JSON plus host-resolved assignment IDs; acceptance criteria remain unchanged. See [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs).

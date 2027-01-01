@@ -1,4 +1,5 @@
 """Supervised DAG acceptance, malformed model output, scope and atomicity."""
+from contextlib import closing
 import json
 import sqlite3
 import tempfile
@@ -11,7 +12,7 @@ from urllib import request, error
 from alumicitadel.core import Agent, Organization
 from alumicitadel.host import build_host
 from alumicitadel.local_api import create_server
-from alumicitadel.models import ModelResponse
+from alumicitadel.models import ModelResponse, OllamaModel
 from alumicitadel.planning import parse_proposal, validate_steps
 
 COMMON={"research","skill.word_count","skill.fetch_source","memory.read","plan.propose"}
@@ -32,8 +33,11 @@ def step(identifier="collect",recipient="worker",permission="research",descripti
 def graph():
     return [step(),step("review","analyst",description="Review synthetic findings",deps=("collect",))]
 
+def proposed(identifier="collect",assignment="A1",description="Collect synthetic sources",deps=()):
+    return {"id":identifier,"assignment":assignment,"description":description,"depends_on":list(deps)}
+
 class FixtureModel:
-    def __init__(self): self.output=json.dumps({"steps":graph()});self.calls=[]
+    def __init__(self): self.output=json.dumps({"steps":[proposed(),proposed("review","A2","Review synthetic findings",("collect",))]});self.calls=[]
     def generate_with_usage(self,prompt):
         self.calls.append(prompt)
         return ModelResponse(self.output,23)
@@ -141,9 +145,9 @@ class PlanningTests(unittest.TestCase):
 
     def test_invalid_model_results_fail_closed(self):
         for output in ('{"steps":[],"steps":[]}',"Sorry",json.dumps({"steps":[step(recipient="other")]}),
-                       json.dumps({"steps":[step(permission="skill.word_count")]}),
-                       json.dumps({"steps":[step(),step("review",deps=("review",))]}),
-                       json.dumps({"steps":[step("a",deps=()),step("b",deps=()),step("c",deps=()),step("d",deps=())]})):
+                       json.dumps({"steps":[proposed(assignment="A3")]}),
+                       json.dumps({"steps":[proposed(),proposed("review","A2",deps=("review",))]}),
+                       json.dumps({"steps":[proposed("a"),proposed("b"),proposed("c"),proposed("d")]})):
             plan=self.request();self.adapter.output=output
             self.run_task({"id":plan["source_task_id"]},self.worker)
             with self.assertRaises((ValueError,PermissionError)):self.p.import_proposal(self.lead,plan["id"])
@@ -197,7 +201,7 @@ class PlanningTests(unittest.TestCase):
     def test_unapproved_dependency_cannot_unlock_even_if_completed_row(self):
         plan=self.approve(self.create());first=self.p.submit_step(self.lead,plan["id"],"collect")
         self.run_task(first,self.worker)
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("DELETE FROM task_events WHERE task_id=? AND action='approve'",(first["id"],))
         self.assertFalse(self.p.read(self.human,plan["id"])["steps"][1]["ready"])
         with self.assertRaises(RuntimeError):self.p.submit_step(self.lead,plan["id"],"review")
@@ -224,7 +228,7 @@ class PlanningTests(unittest.TestCase):
     def test_unlinked_or_unapproved_model_output_cannot_be_imported(self):
         plan=self.request();tid=plan["source_task_id"]
         self.run_task({"id":tid},self.worker)
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("DELETE FROM task_events WHERE task_id=? AND action='approve'",(tid,))
         with self.assertRaises(RuntimeError):self.p.import_proposal(self.lead,plan["id"])
         self.assertEqual(self.p.read(self.lead,plan["id"])["steps"],[])
@@ -256,3 +260,26 @@ class PlanningTests(unittest.TestCase):
                 self.assertEqual(post("/plans/review",self.human,{"plan_id":pid,"action":"approve"})["state"],"approved")
             finally:
                 server.shutdown();th.join(5)
+
+
+class StructuredPlanningTransportTests(unittest.TestCase):
+    def test_ollama_plan_schema_specific_to_planning(self):
+        adapter=OllamaModel("qwen2.5:3b")
+        response={"done":True,"response":'{"steps":[]}',"prompt_eval_count":21,"eval_count":6}
+        with patch.object(adapter,"check_installed",return_value=True),patch.object(adapter,"_request",return_value=response) as call:
+            adapter.generate_plan_with_usage("synthetic")
+            payload=json.loads(call.call_args.args[1])
+            self.assertEqual(payload["options"]["temperature"],0)
+            self.assertEqual(payload["format"]["properties"]["steps"]["maxItems"],3)
+            self.assertEqual(len(payload["format"]["properties"]["steps"]["items"]["properties"]["assignment"]["enum"]),16)
+            adapter.generate_with_usage("ordinary")
+            payload=json.loads(call.call_args.args[1])
+            self.assertNotIn("format",payload)
+            self.assertNotIn("temperature",payload)
+
+    def test_proposal_aliases_are_resolved_not_trusted(self):
+        data=json.dumps({"steps":[proposed("first","A2")]})
+        result=parse_proposal(data,[("worker","research"),("analyst","skill.word_count")])
+        self.assertEqual(result[0]["recipient"],"analyst")
+        self.assertEqual(result[0]["permission"],"skill.word_count")
+        with self.assertRaises(PermissionError):parse_proposal(data,[("worker","research")])

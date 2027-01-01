@@ -81,7 +81,9 @@ class ModelRouter:
                 self._remaining -= reserve
         model = self._models[name]
         try:
-            method = getattr(model, "generate_with_usage", None)
+            method = getattr(model, "generate_plan_with_usage", None) if permission=="plan.propose" else None
+            if method is None:
+                method = getattr(model, "generate_with_usage", None)
             response = method(prompt) if method else ModelResponse(model.generate(prompt))
             if not isinstance(response, ModelResponse) or not isinstance(response.text, str) or len(response.text.encode("utf-8")) > 1048576:
                 raise ValueError("Invalid model response")
