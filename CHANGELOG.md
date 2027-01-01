@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev2 — unreleased development preview
+
+- Audit pinned ECC and Craft Anything source revisions, inventory their skills/tools and document selective adoption and excluded trust boundaries. No upstream code or runtime dependencies imported.
+- Add six bounded, deterministic opt-in skills for research triage, reported check verification, requirements traceability, text comparison, numeric summaries and CSV profiling. Human review and task approval remain separate; evidence references are not proof.
+- Add authenticated role-scoped skill catalog and dashboard examples. Preserve existing presets, profiles, model routes and published Beta 2.
+
 ## 0.1.0b3.dev1 — unreleased development preview
 
 - Add opt-in supervised manual and model-proposed plans: bounded acyclic graphs, explicitly allowed direct-report assignments, independent plan review, separately approved planning inference and step tasks.

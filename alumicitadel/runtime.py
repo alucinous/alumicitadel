@@ -1,6 +1,6 @@
 """Trusted host composition; not an operating-system sandbox."""
 import hashlib
-from .auth import Sessions
+from .auth import Principal, Sessions
 from .audit import AuditStore
 from .budget import BudgetLedger
 from .durable_mail import DurableMailbox
@@ -62,6 +62,8 @@ class SecureRuntime:
         self._router = None
         self._semantic = None
         self.planning = None
+        self._skills = skills
+        self._skill_executors = frozenset(assignments or ())
         if models is not None:
             self.budget = BudgetLedger(database, budget, agent_limits=agent_limits)
             router = ModelRouter(models, assignments, budget, ledger=self.budget,task_routes=task_routes,min_available_ram_mib=min_available_ram_mib)
@@ -71,6 +73,33 @@ class SecureRuntime:
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
             self.planning = Planning(self._task_store,self.gateway,executable_agents=assignments,
                                      skill_names=skills.names if skills is not None else ())
+
+    def skill_catalog(self, token):
+        """Read-only, role-scoped discovery; does not confer execution grants."""
+        principal = self.gateway._authenticate(token)
+        self.gateway._require(principal, "skill.catalog")
+        human = principal.kind == "human" and principal.id in self.gateway._approvers
+        if principal.kind != "agent" and not human:
+            self.gateway._deny(principal.id, "skill_catalog_denied")
+        org = self.gateway._manager.organization
+        policy = self.gateway._policy
+        rows = []
+        for name in self._skills.names if self._skills is not None else ():
+            eligible = []
+            for target in org.agents.values():
+                if target.id not in self._skill_executors or not org.can_delegate(target.manager, target.id, name):
+                    continue
+                if not {"task.execute", name} <= set(policy.operations(Principal(target.id, "agent"))):
+                    continue
+                if "task.submit" not in policy.operations(Principal(target.manager, "agent")):
+                    continue
+                if human or target.id == principal.id or target.manager == principal.id:
+                    eligible.append(target.id)
+            if human or eligible:
+                # Built-in metadata describes only callables selected by the host
+                # through builtin_skills, not arbitrary registrations by name.
+                rows.append({**self._skills.describe(name), "eligible_recipients":sorted(eligible)})
+        return rows
 
     def semantic_search(self, token, query, limit, mode):
         return self.memory.semantic_search(token,query,limit,mode,retriever=self._semantic)

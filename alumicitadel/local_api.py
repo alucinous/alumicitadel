@@ -26,6 +26,7 @@ def create_server(runtime, port=0):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     operations = {
+        "/skills/catalog": ({},lambda t,d: runtime.skill_catalog(t)),
         "/session": ({},lambda t,d: runtime.gateway.describe_session(t)),
         "/organization/presets": ({},lambda t,d: runtime.organization_presets(t)),
         "/organization/draft": ({},lambda t,d: runtime.read_draft(t)),
