@@ -11,6 +11,8 @@ on:
       - "alumicitadel/local_api.py"
       - "alumicitadel/web/**"
       - "alumicitadel/host.py"
+      - "alumicitadel/evidence_ledger.py"
+      - "tests/test_evidence_ledger.py"
       - "tools/dashboard_browser_smoke.py"
       - "tools/dashboard_accessibility.py"
       - "pyproject.toml"

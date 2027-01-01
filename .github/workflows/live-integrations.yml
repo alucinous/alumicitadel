@@ -10,6 +10,8 @@ on:
       - "tests/test_operator_n8n_acceptance.py"
       - "tools/live_research_smoke.py"
       - "alumicitadel/host.py"
+      - "alumicitadel/evidence_ledger.py"
+      - "tests/test_evidence_ledger.py"
       - "alumicitadel/runtime.py"
       - "alumicitadel/models.py"
       - "tests/test_ollama_transport.py"

@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let token = "", session = null, rows = [], agents = [], selected = null, busy = false;
 let draft=null, draftAgent=null, draftDirty=false, presets=[];
 let selectedPlan=null,planOptions=null,stepCounter=0;
+let evidenceCurrent=null,evidenceNext=null;
 let epoch=0, sessionDeadline=0, expiryTimer=null, requests=new AbortController();
 function notice(text, error=false) { $("status").textContent=text; $("status").classList.toggle("error",error); }
 function element(tag,text,cls) {const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
@@ -29,6 +30,10 @@ function reset(message="",focus=true) {
   token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];busy=false;
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
   $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryModeLabel").hidden=true;$("memoryMode").disabled=true;$("memoryMatches").replaceChildren();
+  evidenceCurrent=null;evidenceNext=null;
+  $("evidencePanel").hidden=true;$("evidenceNav").hidden=true;$("evidenceList").replaceChildren();
+  $("evidenceRegisterForm").reset();$("evidenceRegisterForm").hidden=true;$("evidenceOlder").hidden=true;
+  clearEvidenceDetail();
   $("skillsPanel").hidden=true;$("skillsNav").hidden=true;$("skillsList").replaceChildren();
   selectedPlan=null;planOptions=null;stepCounter=0;$("plansPanel").hidden=true;$("plansNav").hidden=true;
   $("planCreateArea").hidden=true;$("aiPlanArea").hidden=true;$("plansList").replaceChildren();$("planDetail").textContent="Select a plan.";
@@ -96,6 +101,8 @@ function renderGuide(){
     step("Configure an organization","Choose a preset or edit the draft, save and export. Activate only in a new workspace.","draftPanel");
   if(allowed("mail.read")||allowed("mail.send"))
     step("Read or send messages","Use your permitted direct reporting contacts. Acknowledge messages after reading.","mailPanel");
+  if(session.kind==="human"&&allowed("evidence.read")&&!$("evidencePanel").hidden)
+    step("Review evidence","Register a completed task, inspect its fingerprints and record a separate review decision.","evidencePanel");
   if(allowed("monitor.read")||allowed("history.read"))
     step("Inspect operational activity","Review host resource measurements and security/task events; model-server resources are excluded.","monitorPanel");
   if(!steps.children.length)step("Inspect visible tasks","Your role only has the operations granted by the host.","tasks");
@@ -167,6 +174,7 @@ async function refresh(){
   await refreshMail();
   await refreshSkills();
   await refreshPlans();
+  await refreshEvidence();
   await refreshMonitor();
   const running=await refreshRunning();
   if(selected&&(rows.some(t=>t.id===selected)||running.some(t=>t.id===selected))){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
@@ -190,6 +198,77 @@ async function refreshSkills(){
     list.append(item);
   }
 }
+function clearEvidenceDetail(){
+  evidenceCurrent=null;$("evidenceDetail").textContent="Select an evidence record.";
+  $("evidenceReviewForm").reset();$("evidenceReviewForm").hidden=true;$("evidenceExport").hidden=true;
+}
+const evidenceLabels={unreviewed:"Unreviewed",retain_reference:"Retained as reference",exclude:"Excluded",needs_review:"Needs further review"};
+async function refreshEvidence(before=null){
+  const enabled=session?.kind==="human"&&allowed("evidence.read")&&allowed("task.read");
+  $("evidencePanel").hidden=!enabled;$("evidenceNav").hidden=!enabled;
+  $("evidenceRegisterForm").hidden=!enabled||!allowed("evidence.register");
+  const list=$("evidenceList");list.replaceChildren();evidenceNext=null;$("evidenceOlder").hidden=true;
+  clearEvidenceDetail();
+  if(!enabled)return;
+  const generation=epoch;
+  try{
+    const page=await api("/evidence/list",{limit:25,before});
+    evidenceNext=page.next_before;$("evidenceOlder").hidden=evidenceNext===null;
+    if(!page.records.length)list.append(element("p","No evidence records on this page."));
+    for(const rec of page.records){
+      const b=element("button",undefined,"taskrow");b.type="button";b.dataset.recordId=rec.record_id;
+      const info=element("div",rec.permission);info.append(element("small",rec.recipient+" · "+rec.task_id.slice(0,8)));
+      b.append(info,element("small",evidenceLabels[rec.decision]||rec.decision));
+      b.addEventListener("click",()=>exclusive(()=>showEvidence(rec.record_id,true)));
+      list.append(b);
+    }
+  }catch(error){
+    if(generation!==epoch)throw error;
+    list.textContent="Evidence list unavailable. Inspect database integrity before proceeding.";
+  }
+}
+function renderEvidence(value,focus=false){
+  clearEvidenceDetail();evidenceCurrent=value;
+  const r=value.record,detail=$("evidenceDetail");
+  detail.replaceChildren(element("strong",evidenceLabels[value.decision]||value.decision),
+    element("p","Record and review hashes match the linked task. Claims and source authenticity are not verified."),
+    element("div","Record SHA-256","detail-label"),scrollRegion(value.record_id,"Record SHA-256"),
+    element("div","Task and provenance","detail-label"),scrollRegion(JSON.stringify(r,null,2),"Task and provenance"),
+    element("div","Review history","detail-label"),
+    scrollRegion(value.reviews.length?JSON.stringify(value.reviews,null,2):"No reviews recorded.","Evidence review history"));
+  $("evidenceReviewForm").hidden=!allowed("evidence.review")||value.review_count>=16;
+  $("evidenceExport").hidden=false;
+  if(focus)$("evidenceDetailHeading").focus();
+}
+async function showEvidence(id,focus=false){
+  clearEvidenceDetail();
+  const value=await api("/evidence/read",{record_id:id});renderEvidence(value,focus);
+}
+$("evidenceRefresh").addEventListener("click",()=>exclusive(()=>refreshEvidence()));
+$("evidenceOlder").addEventListener("click",()=>exclusive(async()=>{if(evidenceNext!==null)await refreshEvidence(evidenceNext);}));
+$("evidenceRegisterForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const value=await api("/evidence/register",{task_id:$("evidenceTaskId").value.trim()});
+  $("evidenceRegisterForm").reset();await refreshEvidence();renderEvidence(value,true);notice("Evidence reference registered. Claims not verified.");
+});});
+$("evidenceReviewForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  if(!evidenceCurrent)return;
+  const data={record_id:evidenceCurrent.record_id,expected_head:evidenceCurrent.review_head,
+    decision:$("evidenceDecision").value,note:$("evidenceNote").value,
+    open_questions:$("evidenceQuestions").value.split(/\r?\n/).map(q=>q.trim()).filter(Boolean)};
+  const bytes=s=>new TextEncoder().encode(s).length;
+  if(!data.note.trim()||bytes(data.note)>1024||data.open_questions.length>8||data.open_questions.some(q=>bytes(q)>256))throw new Error("Use a nonblank note up to 1,024 UTF-8 bytes and at most eight questions of 256 bytes each.");
+  // Clear stale detail immediately; reload after conflict or failed integrity check.
+  clearEvidenceDetail();const value=await api("/evidence/review",data);
+  await refreshEvidence();renderEvidence(value,true);notice("Evidence review recorded. Memory unchanged.");
+});});
+$("evidenceExport").addEventListener("click",()=>exclusive(async()=>{
+  if(!evidenceCurrent||!window.confirm("Export a private manifest containing task IDs, supplied origins and reviewer notes? Do not share it without inspecting it."))return;
+  const id=evidenceCurrent.record_id;clearEvidenceDetail();
+  const value=await api("/evidence/read",{record_id:id});renderEvidence(value);
+  const blob=new Blob([JSON.stringify(value,null,2)+"\n"],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="evidence-"+id+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notice("Private evidence manifest exported.");
+}));
 async function refreshRunning(){
   const enabled=session.kind==="human"&&allowed("task.recover");
   $("recoveryPanel").hidden=!enabled;
@@ -237,6 +316,11 @@ async function showTask(id,focus=false){
   if(session.kind==="human"&&t.state==="pending"){action("Approve","/tasks/approve","task.approve");action("Reject","/tasks/reject","task.reject","danger");}
   if(session.kind==="human"&&t.state==="running")action("Recover interrupted","/tasks/recover","task.recover","danger","Mark an interrupted task failed? A live execution cannot be recovered.");
   if(session.kind==="agent"&&t.recipient===session.id&&t.state==="approved")action("Execute","/tasks/run","task.execute");
+  if(t.state==="completed"&&session.kind==="human"&&allowed("evidence.register")&&allowed("evidence.read")){
+    const b=element("button","Use task in evidence ledger","secondary");b.type="button";
+    b.addEventListener("click",()=>{if(!expiryCheck())return;$("evidenceTaskId").value=t.id;$("evidencePanel").scrollIntoView();$("evidenceTaskId").focus();});
+    actions.append(b);
+  }
   if(focus)$("detailHeading").focus();
 }
 $("submitForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
