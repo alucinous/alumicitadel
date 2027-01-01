@@ -6,6 +6,8 @@ on:
       - ".github/workflows/live-integrations.yml"
       - "tools/live_ollama_smoke.py"
       - "tools/live_n8n_smoke.py"
+      - "tools/operator_n8n_smoke.py"
+      - "tests/test_operator_n8n_acceptance.py"
       - "tools/live_research_smoke.py"
       - "alumicitadel/host.py"
       - "alumicitadel/runtime.py"
@@ -51,6 +53,27 @@ jobs:
           docker image inspect --format '{{.Id}}' docker.n8n.io/n8nio/n8n:latest
           docker run --rm --entrypoint n8n docker.n8n.io/n8nio/n8n:latest --version
       - run: python -m tools.live_n8n_smoke
+  operator-n8n-isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build verified candidate and prepare public fixtures on CI only
+        run: |
+          python -m pip install build
+          python -m build
+          sha256sum dist/* > SHA256SUMS.txt
+          VERSION=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          python tools/verify_candidate.py . --version "$VERSION"
+          docker pull python:3.11-slim
+          docker pull docker.n8n.io/n8nio/n8n:latest
+      - name: Exercise shared isolated namespace without host networking
+        run: |
+          VERSION=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          python tools/operator_n8n_smoke.py --candidate-root . --version "$VERSION" --python-image "$(docker image inspect --format '{{.Id}}' python:3.11-slim)" --n8n-image "$(docker image inspect --format '{{.Id}}' docker.n8n.io/n8nio/n8n:latest)"
   research:
     runs-on: ubuntu-latest
     timeout-minutes: 4

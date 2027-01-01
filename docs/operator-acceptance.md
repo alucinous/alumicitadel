@@ -39,6 +39,36 @@ options. See [operator guide](operator-guide.md).
 - [ ] A disposable backup restores correctly; recovery preserves token estimates
   and requires independent human review.
 
+## Isolated n8n workflow harness (Windows/Linux Docker)
+
+Use the verified candidate artifact directory containing `dist/` and
+`SHA256SUMS.txt`. The standalone operator harness takes the explicit installed
+Python and n8n image IDs. It checks the artifact hashes, reads the three actual
+sample workflow templates without extracting the source archive, installs the
+verified wheel offline in a disposable Python container, and runs a disposable
+n8n instance in the same isolated container network namespace. No host ports,
+host networking, Docker socket mounts, existing n8n database, workflow
+activation or image pulls are used by the harness. It observes the actual HTTP
+403 before a separate synthetic reviewer approves the task, then verifies the
+successful execution and list request. It reports only stages and sanitized
+results. Image downloads are a separate explicit operator action.
+
+```powershell
+$root = "E:\AlumiCitadel-acceptance-dev3"
+$pyImage = docker image inspect --format '{{.Id}}' python:3.11-slim
+$n8nImage = docker image inspect --format '{{.Id}}' docker.n8n.io/n8nio/n8n:latest
+python tools/operator_n8n_smoke.py --candidate-root $root --version 0.1.0a2.dev3 --python-image $pyImage --n8n-image $n8nImage
+```
+
+Run from a trusted checkout containing the harness, or use its exact reviewed
+file. In this example, replace the directory/version with the actual candidate.
+The supplied images must be trusted; the harness does not certify image
+provenance. The n8n/host containers and their temporary credential volume are
+removed on normal completion or ordinary failure. A force-killed runner or
+unavailable engine may require manual cleanup of the printed acceptance
+resource ID only. This validates n8n in Docker on the operator machine, not
+direct connectivity to an existing Windows-hosted public service.
+
 ## Keyboard and assistive-technology acceptance
 
 Use Windows Narrator or another installed screen reader in a fresh browser
