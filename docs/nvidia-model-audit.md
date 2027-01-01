@@ -96,6 +96,28 @@ It never sends existing task, memory or database data. It reports separate
 exact-match scores and elapsed time including load time; no responses are
 retained in reports. The CI workflow 'Nemotron local CPU smoke' tests two
 separate fixed synthetic cases on the actual Nano tag (not general quality).
+Avoid an active shared daemon: the audit requests immediate model unload after
+each case, which may affect other clients' loading latency. Use a dedicated
+test session and run sequentially.
+
+### Observed CPU acceptance (2027-01-01)
+
+The [actual Linux CI run](https://github.com/alucinous/alumicitadel/actions/runs/53115514592)
+at commit `3b452397efba51b98b58c0a763121ad2e2ce145f` succeeded with
+Ollama 0.40.26, `nemotron-3-nano:4b` inventory ID `d94b6dfae26d`,
+reported local size 2.8 GB, CPU-only disposable Docker and
+`OLLAMA_NO_CLOUD=1`.
+
+| Fixed scenario | Exact match | Reported total tokens | Elapsed time including load |
+|---|---:|---:|---:|
+| English single word | Passed | 32 | 4,805 ms |
+| Portuguese single word | Passed | 34 | 6,027 ms |
+
+Total: 2/2 synthetic cases, 66 provider-reported local tokens. This is evidence
+of the supervised transport and the two narrow checks, not evidence of
+general Portuguese support, throughput, Windows compatibility, or production
+fitness. No hosted NVIDIA request was made. The full bilingual comparison is
+an opt-in operator test.
 
 Hosted: only after personally reviewing and accepting current trial terms,
 verifying that the NVIDIA account is eligible and is not set up for any paid
@@ -119,13 +141,23 @@ on denial, rate limits, timeouts or mismatches; check the account console.
 
 | Reference | Potential use | Decision after review |
 |---|---|---|
-| [Nemotron 3.5 Embed 1B](https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b) | Retrieval candidate selection for memory/documents | Evaluate local-compatible distribution and multilingual accuracy before adoption; no private memory sent to trial endpoints |
+| [Nemotron 3.5 Embed 1B](https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b) | Retrieval candidate selection for memory/documents | Official BF16 card lists Linux and supported Ampere/Blackwell/Hopper GPU deployment; evaluate local compatibility and multilingual accuracy before adoption; do not send private memory to trial endpoints |
 | [Nemotron 3.5 Rerank 1B](https://build.nvidia.com/nvidia/nemotron-3_5-rerank-1b) | Rank retrieved sources | Useful second-stage relevance signal, never proof of truth; trial only if eligible |
 | [Nemotron OCR v2](https://build.nvidia.com/nvidia/nemotron-ocr-v2/modelcard) | Text from screenshots and structured documents | Downloadable; declared multilingual variants do not list Portuguese explicitly; separate evaluation required |
 | [Nemotron 3.5 Decision 8B](https://build.nvidia.com/nvidia/nemotron-3.5-decision-8b/modelcard) | Structured classification/routing scores | Hosted preview; scores cannot authorize actions or replace policy checks |
 | [Nemotron Content Safety Reasoning 4B](https://build.nvidia.com/nvidia/nemotron-content-safety-reasoning-4b) | Advisory safety checks | Hosted endpoint marked deprecated in catalog; do not depend on it |
 | [NeMo Guardrails](https://github.com/NVIDIA-NeMo/Guardrails) | Explicit check pipeline, input/output and tool policy | Apache-2.0; review concepts only, no dependency/telemetry; policy must remain deterministic and enforced independently |
 | [NeMo Agent Toolkit](https://github.com/NVIDIA/NeMo-Agent-Toolkit) | Profiling, evaluations, routing instrumentation | Design reference; defer heavy integrations; data path review first |
+
+For a local-first retrieval baseline, [BAAI BGE-M3](https://ollama.com/library/bge-m3)
+is a separately licensed non-NVIDIA embedding model advertised in Ollama at
+about 1.2 GB and intended for multilingual retrieval. It is a comparison
+candidate, not an adopted backend. Local embeddings and reranking should
+never weaken scope restrictions, evidence provenance or required human review.
+The NVIDIA [Embed 1B card](https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b/modelcard)
+and [Rerank 1B card](https://build.nvidia.com/nvidia/nemotron-3_5-rerank-1b/modelcard)
+describe different interfaces and deployment/preview variants; do not assume
+that a small parameter count means Ollama compatibility.
 
 Next: operator acceptance (CPU/GPU, memory, speed and PT-BR quality),
 local retrieval experiments with consent-based scoped memory and literal
