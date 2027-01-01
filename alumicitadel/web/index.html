@@ -11,7 +11,7 @@
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main id="mainContent" tabindex="-1">
@@ -47,6 +47,11 @@
     </section>
     <section class="panel" id="submitPanel" tabindex="-1" hidden><h3>Delegate a task</h3><form id="submitForm"><div class="formgrid"><label>Recipient<select id="recipient" required></select></label><label>Permission<input id="permission" required value="research" maxlength="128"></label></div><label>Linked parent task (optional)<select id="parentTask"><option value="">Independent task</option></select></label><label>Description<textarea id="description" rows="3" maxlength="16384" required></textarea></label><button type="submit">Submit for approval</button></form></section>
   </section>
+  <section id="skillsPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="skillsTitle">
+    <div class="sectionhead"><div><h2 id="skillsTitle">Skill catalog</h2><p>Registered capabilities visible to your session. Execution still requires an approved task and explicit permissions.</p></div></div>
+    <div id="skillsList"></div>
+  </section>
+
   <section id="plansPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="plansTitle">
     <div class="sectionhead"><div><h2 id="plansTitle">Supervised plans</h2><p>Independent plan review and individual task approval. Dependencies must be completed before a step is submitted.</p></div><button type="button" id="plansRefresh" class="secondary">Refresh plans</button></div>
     <div class="taskgrid">

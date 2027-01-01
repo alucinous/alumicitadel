@@ -52,10 +52,11 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
     for name in sorted(set(overrides.values()) | {key.removeprefix("ollama:") for key in task_routes.values()}):
         models["ollama:"+name]=OllamaModel(name,**model_options)
     bind_host_database(database,org,profile_digest=digest(profile) if profile is not None else None)
+    registry=builtin_skills(fetcher)
     grants={}
     assignments={}
     for a in org.agents.values():
-        ops={"task.read","org.read"}
+        ops={"task.read","org.read","skill.catalog"}
         if any(child.manager==a.id for child in org.agents.values()):
             ops.add("task.submit")
             if "plan.manage" in a.permissions:
@@ -63,9 +64,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
         if a.manager is not None:
             ops.add("task.execute")
             assignments[a.id]="ollama:"+overrides[a.id] if a.id in overrides else "local"
-            ops.update(a.permissions & {"skill.word_count","skill.verify_evidence","skill.rank_sources"})
-            if fetcher is not None and "skill.fetch_source" in a.permissions:
-                ops.add("skill.fetch_source")
+            ops.update(a.permissions & set(registry.names))
         if "message" in a.permissions:
             ops.update({"mail.send","mail.read","mail.ack"})
         if "memory.read" in a.permissions:
@@ -73,9 +72,9 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
             if semantic_embedder is not None and a.manager is not None and "memory.semantic" in a.permissions:
                 ops.add("memory.semantic")
         grants[a.id]=ops
-    grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read","plan.read","plan.review"}
+    grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read","plan.read","plan.review","skill.catalog"}
     return SecureRuntime(org,database,grants,{"reviewer"},models=models,
-                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum,semantic_embedder=semantic_embedder)
+                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=registry,draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum,semantic_embedder=semantic_embedder)
 
 def parse_agent_limits(values):
     caps={}

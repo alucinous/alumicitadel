@@ -73,7 +73,7 @@ def main():
         def key(value):
             request(prefix+"/actions",{"actions":[{"type":"key","id":"keyboard","actions":[{"type":"keyDown","value":value},{"type":"keyUp","value":value}]}]})
         with tempfile.TemporaryDirectory() as folder:
-            common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source","plan.propose"}
+            common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source","skill.numeric_summary","plan.propose"}
             org=Organization([Agent("lead","Team lead",permissions=common|{"plan.manage"}),Agent("worker","Analyst","lead",common)])
             r=build_host(Path(folder)/"browser.sqlite3",organization=org)
             sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
@@ -91,7 +91,7 @@ def main():
                     def switch(role):
                         check("!document.getElementById('logout').disabled")
                         js("document.getElementById('logout').click()")
-                        check("!document.getElementById('login').hidden && document.querySelector('#sectionNav').hidden && document.querySelector('#welcomeSteps').children.length===0 && document.querySelector('#parentTask').options.length===0")
+                        check("!document.getElementById('login').hidden && document.querySelector('#sectionNav').hidden && document.querySelector('#welcomeSteps').children.length===0 && document.querySelector('#skillsList').children.length===0 && document.querySelector('#parentTask').options.length===0")
                         connect(role)
                     def button(label):
                         wait(lambda:js("return [...document.querySelectorAll('button')].some(b=>b.textContent===arguments[0]&&!b.disabled)",label))
@@ -104,6 +104,7 @@ def main():
                     check("document.activeElement.id==='mainContent'")
                     audit()
                     connect("lead")
+                    check("!document.querySelector('#skillsPanel').hidden && document.querySelector('#skillsList').textContent.includes('skill.numeric_summary') && !document.querySelector('#skillsList').textContent.includes('skill.csv_profile')")
                     check("document.activeElement.id==='welcome' && document.querySelector('#profileForm').hidden")
                     audit()
                     check("document.querySelector('#welcomeSteps').textContent.includes('Delegate a task') && !document.querySelector('#welcomeSteps').textContent.includes('Configure an organization')")
@@ -117,6 +118,7 @@ def main():
                     js("document.getElementById('description').value=arguments[0];document.getElementById('submitForm').requestSubmit()", "Review plan. <img src=x onerror=alert(1)>")
                     check("document.querySelector('#taskState').textContent==='pending'")
                     switch("reviewer")
+                    check("document.querySelector('#skillsList').textContent.includes('skill.csv_profile') && !document.querySelector('#skillsList').textContent.includes('skill.fetch_source')")
                     check("document.querySelector('#welcomeSteps').textContent.includes('Review pending tasks') && document.querySelector('#welcomeSteps').textContent.includes('Configure an organization') && !document.querySelector('#welcomeSteps').textContent.includes('Execute an approved task')")
                     js("document.querySelector('.taskrow').click()")
                     check("document.querySelector('#actions').textContent.includes('Approve')")
@@ -125,6 +127,7 @@ def main():
                     button("Approve")
                     check("document.querySelector('#taskState').textContent==='approved'")
                     switch("worker")
+                    check("document.querySelector('#skillsList').textContent.includes('skill.numeric_summary') && !document.querySelector('#skillsList').textContent.includes('skill.csv_profile')")
                     check("document.querySelector('#welcomeSteps').textContent.includes('Execute an approved task') && !document.querySelector('#welcomeSteps').textContent.includes('Configure an organization')")
                     check("document.querySelector('#mailList').textContent.includes('Synthetic status update')")
                     check("!document.querySelector('#memoryPanel').hidden && document.querySelector('#memoryModeLabel').hidden")

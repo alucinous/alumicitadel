@@ -29,6 +29,7 @@ function reset(message="",focus=true) {
   token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];busy=false;
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
   $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryModeLabel").hidden=true;$("memoryMode").disabled=true;$("memoryMatches").replaceChildren();
+  $("skillsPanel").hidden=true;$("skillsNav").hidden=true;$("skillsList").replaceChildren();
   selectedPlan=null;planOptions=null;stepCounter=0;$("plansPanel").hidden=true;$("plansNav").hidden=true;
   $("planCreateArea").hidden=true;$("aiPlanArea").hidden=true;$("plansList").replaceChildren();$("planDetail").textContent="Select a plan.";
   $("manualPlanForm").reset();$("aiPlanForm").reset();$("manualSteps").replaceChildren();$("planningAgent").replaceChildren();$("planChoices").replaceChildren();$("planOptionNote").textContent="";
@@ -164,10 +165,30 @@ async function refresh(){
   $("memoryModeLabel").hidden=!allowed("memory.semantic");$("memoryMode").disabled=!allowed("memory.semantic");
   if(!memoryEnabled)$("memoryMatches").replaceChildren();
   await refreshMail();
+  await refreshSkills();
   await refreshPlans();
   await refreshMonitor();
   const running=await refreshRunning();
   if(selected&&(rows.some(t=>t.id===selected)||running.some(t=>t.id===selected))){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
+}
+async function refreshSkills(){
+  const enabled=allowed("skill.catalog");
+  $("skillsPanel").hidden=!enabled;$("skillsNav").hidden=!enabled;
+  const list=$("skillsList");list.replaceChildren();
+  if(!enabled)return;
+  const skills=await api("/skills/catalog");
+  if(!skills.length)list.append(element("p","No eligible registered skills for this session."));
+  for(const skill of skills){
+    const item=element("div",undefined,"usage-row");
+    item.append(element("strong",skill.name),element("p",skill.description),
+      element("p","Effect: "+skill.effect+" · Eligible recipients: "+(skill.eligible_recipients.join(", ")||"none")));
+    if(skill.example!==null){
+      const details=element("details");
+      details.append(element("summary","Example task description"),scrollRegion(skill.example,"Example task description"));
+      item.append(details);
+    }
+    list.append(item);
+  }
 }
 async function refreshRunning(){
   const enabled=session.kind==="human"&&allowed("task.recover");

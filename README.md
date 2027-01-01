@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev1` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev2` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
 
 **New experimental features:** [supervised manual and AI planning](docs/planning.md) with immutable dependency graphs, separate approvals and durable step links; and [optional local semantic and hybrid memory retrieval](docs/semantic-memory.md) with scoped records, local-only Ollama, and shared resource accounting. Existing lexical search stays available.
 
@@ -138,7 +138,7 @@ maintainer-controlled PyPI process; the package is not published there by this c
 | Budget | SQLite global and optional per-agent reservations; provider-reported usage when available |
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
-| Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
+| Skills and evidence | [Role-scoped catalog](docs/skills-catalog.md), opt-in deterministic research, verification, traceability and data analysis with independent approval; [upstream audit](docs/repository-skills-audit.md) |
 | Process separation | Fixed mock subprocess; optional restricted Docker mock worker (actual Linux CI run passed) |
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
 | Dashboard | Scoped tasks and linked follow-ups, mailbox, preset draft editor, resource samples and operational history |
