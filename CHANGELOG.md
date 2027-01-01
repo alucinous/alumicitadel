@@ -10,6 +10,8 @@
 
 - Add explicit bounded bilingual local-model evaluation, reject cloud-tagged Ollama aliases and incomplete final answers, document NVIDIA model/license/hardware review, and add isolated single-request hosted Ultra trial validation (manual opt-in only).
 
+- Add opt-in extended local-model audit (12 fixed cases per model), strict JSON grading, sanitized mismatch diagnostics, optional daemon timing/count fields and Windows/Linux system-wide memory snapshots. Preserve schema 1 and exact-match gates for default audits; CI CPU Nano checks report quality separately from transport.
+
 ## 0.1.0b1 — experimental Beta (GitHub prerelease)
 
 - Accept bounded, unreflected query strings only on the static dashboard entry GET; preserve exact matching for assets and API routes.

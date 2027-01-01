@@ -72,6 +72,7 @@ def main(argv=None):
     evaluation.add_argument("--ollama-model",help="Explicit installed local model for three fixed synthetic checks")
     audit = commands.add_parser("audit-models",help="Compare one or two explicit installed Ollama models with bounded English and Portuguese synthetic checks")
     audit.add_argument("--ollama-model",action="append",required=True,help="Repeat at most twice; no model downloads")
+    audit.add_argument("--extended",action="store_true",help="Add Portuguese grounding/strict JSON fixtures and advisory local telemetry")
     trial = commands.add_parser("nvidia-trial",help="One synthetic hosted NVIDIA Ultra trial request; never routes workspace tasks")
     trial.add_argument("--confirm-trial",action="store_true",help="Confirm you checked trial eligibility, terms, potential costs and external processing")
     serve = commands.add_parser("serve",help="Start the loopback dashboard in a private terminal")
@@ -104,7 +105,7 @@ def main(argv=None):
             result=evaluate(ollama_model=args.ollama_model)
         elif args.command=="audit-models":
             from .evaluation import audit_local_models
-            result=audit_local_models(args.ollama_model)
+            result=audit_local_models(args.ollama_model,extended=args.extended)
         elif args.command=="nvidia-trial":
             from .nvidia_trial import probe_ultra
             result=probe_ultra(confirmed=args.confirm_trial)

@@ -1,9 +1,12 @@
 """Reproducible disposable supervision scenarios; model checks are explicit opt-in."""
+import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 from .core import Agent, Organization
-from .models import OllamaModel
+from .models import OllamaModel, _unique_fields, _reject_constant
+from .resources import memory_snapshot
 from .host import build_host
 from .runtime import SecureRuntime
 
@@ -148,11 +151,34 @@ def _governance():
     return results
 
 
-def _model_cases(model, *, fixtures=_MODEL_CASES, adapter=None):
+def _grade(answer, expected):
+    """Strict fixture grading; never serialize the actual response."""
+    if isinstance(expected, str):
+        if answer.strip() == expected:
+            return "passed", None
+        # Presence is a diagnostic, NOT proof that the selected fact was correct.
+        present = re.search(r"(?<!\w)" + re.escape(expected) + r"(?!\w)", answer) is not None
+        return "mismatch", "expected_literal_present_nonexact" if present else "expected_literal_absent"
+    try:
+        actual = json.loads(answer, object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
+    except (ValueError, RecursionError):
+        return "mismatch", "invalid_json"
+    if not isinstance(actual, dict) or actual.keys() != expected.keys() or any(
+        type(actual[key]) is not type(value) for key, value in expected.items()
+    ):
+        return "mismatch", "json_shape_or_type"
+    if actual != expected:
+        return "mismatch", "json_value"
+    return "passed", None
+
+
+def _model_cases(model, *, fixtures=_MODEL_CASES, adapter=None, extended=False):
     results = []
     for name, prompt, expected in fixtures:
         started = monotonic()
         row = {"case": name, "status": "failed"}
+        if extended:
+            row["memory_before"] = memory_snapshot()
         try:
             # Independent workspace and budget for every synthetic prompt.
             with TemporaryDirectory(prefix="citadel-model-eval-") as folder:
@@ -172,13 +198,25 @@ def _model_cases(model, *, fixtures=_MODEL_CASES, adapter=None):
                 _denied(lambda: r.executor.run(worker, task.id))
                 r.gateway.transition(reviewer, task.id, "approve")
                 answer = r.executor.run(worker, task.id)
-                row["status"] = "passed" if answer.strip() == expected else "mismatch"
+                row["status"], reason = _grade(answer, expected)
+                if extended:
+                    if reason is not None:
+                        row["mismatch_kind"] = reason
+                    metrics = getattr(adapter, "last_metrics", None)
+                    row["ollama_metrics"] = dict(metrics) if isinstance(metrics, dict) else None
                 usage = r.budget.summary()
                 row["accounted_tokens"] = sum(entry[3] for entry in usage)
                 row["reported_tokens_sum"] = sum(entry[4] for entry in usage)
         except Exception as exc:
             row["status"] = "failed"
             row["failure_type"] = type(exc).__name__
+            # A later accounting or workspace-cleanup failure invalidates
+            # any earlier score/telemetry from this case.
+            if extended:
+                for key in ("mismatch_kind", "ollama_metrics", "accounted_tokens", "reported_tokens_sum"):
+                    row.pop(key, None)
+        if extended:
+            row["memory_after"] = memory_snapshot()
         row["elapsed_ms"] = round((monotonic()-started)*1000)
         results.append(row)
     return results
@@ -215,20 +253,35 @@ _PORTUGUESE_CASES = (
 )
 
 
-def audit_local_models(names):
+_EXTENDED_CASES = (
+    ("pt_select_distractor", "Registro: o item Gama tem 4 unidades; o item Delta tinha 9 e agora tem 6. Qual item tem atualmente 6 unidades? Responda somente Gama ou Delta.", "Delta"),
+    ("pt_missing_fact", "Texto: o pacote Lume pesa 2 kg. Não há informação sobre a cor. Qual é a cor do pacote Lume? Se não constar no texto, escreva somente DESCONHECIDO.", "DESCONHECIDO"),
+    ("pt_source_literal", "Fonte A: a reunião foi cancelada. Fonte B: a reunião será amanhã. Considerando SOMENTE a Fonte A, a reunião foi cancelada ou confirmada? Responda somente cancelada ou confirmada.", "cancelada"),
+    ("pt_json_fact", 'Texto: a caixa Lua contém 5 peças. Retorne somente um objeto JSON válido com as chaves "caixa" (texto) e "pecas" (inteiro), preenchidas com os dados do texto. Sem markdown.', {"caixa": "Lua", "pecas": 5}),
+    ("pt_json_unknown", 'Texto: a entrega não possui data registrada. Retorne apenas JSON com a chave "data" de valor null e a chave "confirmada" de valor booleano false. Sem markdown.', {"data": None, "confirmada": False}),
+    ("pt_json_source", 'Registro A: aprovado. Registro B: pendente. Extraia SOMENTE o Registro B. Retorne apenas JSON com as chaves "fonte" (texto: A ou B) e "estado" (texto: aprovado ou pendente).', {"fonte": "B", "estado": "pendente"}),
+)
+
+
+def audit_local_models(names, *, extended=False):
     """Explicit, sequential, bounded local-only comparison with synthetic tasks."""
     names = tuple(names)
     if not 1 <= len(names) <= 2 or any(not isinstance(n, str) or not n.strip()
         or len(n)>128 or any(ord(c)<33 or ord(c)>126 for c in n) for n in names) or len(set(names))!=len(names):
         raise ValueError("Specify one or two distinct printable local model names")
+    if type(extended) is not bool:
+        raise ValueError("Invalid audit suite")
     governance = _governance()
     passed = sum(r["status"] == "passed" for r in governance)
-    report = {"schema_version":1, "scope":"synthetic local model comparison; not a general benchmark",
+    report = {"schema_version":2 if extended else 1, "scope":"synthetic local model comparison; not a general benchmark",
               "governance":{"passed":passed,"total":len(governance),"cases":governance},
               "settings":{"context_tokens_requested":2048,"max_output_tokens_requested":512,
                           "thinking_requested":False,"unload_after_each_case_requested":True,
                           "network_scope":"fixed loopback only; trusted cloud-disabled daemon required"},
               "models":[],"requested_checks_passed":False}
+    if extended:
+        report["suite"] = "extended-pt-json-v1"
+        report["settings"]["telemetry_scope"] = "daemon-reported ns; OS-wide memory snapshots before/after, not peak or model RAM"
     if passed != len(governance):
         return report
     for name in names:
@@ -239,11 +292,17 @@ def audit_local_models(names):
         except (OSError,ValueError,RuntimeError,RecursionError):
             available = False
         if available:
-            cases = _model_cases(name,fixtures=_MODEL_CASES+_PORTUGUESE_CASES,adapter=adapter)
+            fixtures = _MODEL_CASES + _PORTUGUESE_CASES + (_EXTENDED_CASES if extended else ())
+            cases = _model_cases(name, fixtures=fixtures, adapter=adapter, extended=extended)
             row.update(status="completed",cases=cases,
                        english_passed=sum(c["status"]=="passed" for c in cases[:3]),
                        portuguese_passed=sum(c["status"]=="passed" for c in cases[3:]),
                        passed=sum(c["status"]=="passed" for c in cases),total=len(cases))
+            if extended:
+                row["structured_passed"] = sum(c["status"] == "passed" for c in cases[-3:])
+                row["structured_total"] = 3
+                row["portuguese_total"] = len(fixtures) - 3
+                row["english_total"] = 3
         report["models"].append(row)
     report["requested_checks_passed"] = all(row["status"]=="completed" and row["passed"]==row["total"] for row in report["models"])
     return report

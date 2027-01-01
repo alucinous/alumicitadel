@@ -47,6 +47,7 @@ class OllamaModel:
         self.model = model
         self.timeout = timeout
         self._base = f"http://127.0.0.1:{port}"
+        self.last_metrics = None
     
     def _request(self, path, body=None):
         req = urllib.request.Request(self._base + path, data=body,
@@ -82,6 +83,8 @@ class OllamaModel:
         return self.generate_with_usage(prompt).text
 
     def generate_with_usage(self, prompt):
+        # Most recent successful request only; never carry metrics across failures.
+        self.last_metrics = None
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 16384:
             raise ValueError("Invalid prompt")
         if not self.check_installed():
@@ -103,5 +106,15 @@ class OllamaModel:
             raise ValueError("Incomplete final model response")
         counts = (data.get("prompt_eval_count"), data.get("eval_count"))
         tokens = sum(counts) if all(type(x) is int and 0 <= x <= 10**8 for x in counts) else None
+        # Ollama reports durations in nanoseconds; missing/invalid values
+        # remain unknown rather than becoming zero. These are advisory only.
+        self.last_metrics = {
+            key: data[key] if type(data.get(key)) is int and 0 <= data[key] <= maximum else None
+            for key, maximum in (
+                ("total_duration", 10**15), ("load_duration", 10**15),
+                ("prompt_eval_duration", 10**15), ("eval_duration", 10**15),
+                ("prompt_eval_count", 10**8), ("eval_count", 10**8),
+            )
+        }
         return ModelResponse(data["response"], tokens)
 
