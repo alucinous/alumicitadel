@@ -52,6 +52,23 @@ class DashboardTests(unittest.TestCase):
             self.assertNotIn(self.lead.encode(),body)
         self.assertEqual(self.request("/../../pyproject.toml")[0],404)
 
+    def test_dashboard_entry_query_is_ignored_without_relaxing_api_routes(self):
+        status, headers, expected = self.request("/")
+        self.assertEqual(status, 200)
+        query = "/?navigation=synthetic-only-marker"
+        status, actual_headers, body = self.request(query)
+        self.assertEqual((status, body), (200, expected))
+        self.assertEqual(actual_headers["Content-Security-Policy"], headers["Content-Security-Policy"])
+        self.assertNotIn(b"synthetic-only-marker", body)
+        self.assertEqual(self.request("/?" + "x"*2046)[0], 200)
+        for invalid in ("/?" + "x"*2047, "/dashboard.js?x=1", "/health?x=1",
+                        "/unknown?x=1", "/%3Fx=1"):
+            self.assertEqual(self.request(invalid)[0], 404)
+        self.assertEqual(self.request(query, origin="https://example.invalid")[0], 403)
+        self.assertEqual(self.post("/session?x=1", self.lead)[0], 404)
+        self.assertEqual(self.post(query, self.lead)[0], 404)
+        self.assertEqual(self.post("/session", self.lead)[0], 200)
+
     def test_dashboard_contract_with_independent_credentials(self):
         status,session=self.post("/session",self.lead)
         self.assertEqual((status,session["data"]["id"]),(200,"lead"))

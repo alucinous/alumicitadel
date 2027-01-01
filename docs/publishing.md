@@ -2,7 +2,7 @@
 
 **No PyPI or TestPyPI publication has been made by this checklist.**
 The published Alpha is on [GitHub Releases](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1).
-The active development version is not a Beta release. No registry workflow
+The active Beta candidate is not a published Beta release. No registry workflow
 is enabled and no account credentials are stored here.
 
 ## Validate the chosen release candidate
@@ -23,7 +23,7 @@ independent installer check. From a trusted checkout, with the downloaded
 artifact containing `dist/` and `SHA256SUMS.txt`, run:
 
 ```bash
-python tools/verify_candidate.py candidate-artifact --version 0.1.0a2.dev3
+python tools/verify_candidate.py candidate-artifact --version 0.1.0b1
 ```
 
 Use the exact version declared in the candidate's `pyproject.toml` rather than
