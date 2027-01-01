@@ -17,7 +17,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         organization=get_preset("custom")
         profile=make_profile(organization,{"backend":"ollama","default_model":args.model,
-                            "docker_image":None,"budget":8192,"model_overrides":{"supervisor":args.model},"agent_limits":{"supervisor":4096}})
+                            "docker_image":None,"budget":8192,"model_overrides":{},"agent_limits":{"supervisor":4096},
+                            "task_model_overrides":{"supervisor":{"research":args.model}},
+                            "local_resource_policy":{"min_available_ram_mib":256}})
         r=build_host(Path(folder)/"smoke.db",organization=organization,profile=profile)
         lead=r.provisioner.issue_agent("leader")
         worker=r.provisioner.issue_agent("supervisor")
@@ -34,5 +36,5 @@ def main():
         if len(usage)!=1 or usage[0][4]<=0 or usage[0][1]!="ollama:"+args.model:
             raise AssertionError("Provider did not report positive usage")
         print(json.dumps({"model":args.model,"completed":True,"reported_tokens":usage[0][4],
-                          "profile_bound":True,"budget_remaining":r.budget.remaining,"output_characters":len(output)}))
+                          "profile_bound":True,"profile_schema":2,"budget_remaining":r.budget.remaining,"output_characters":len(output)}))
 if __name__=="__main__":main()

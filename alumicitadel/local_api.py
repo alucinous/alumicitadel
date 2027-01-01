@@ -35,6 +35,8 @@ def create_server(runtime, port=0):
         "/monitor/samples": ({},lambda t,d: runtime.resource_history(t)),
         "/monitor/status": ({},lambda t,d: runtime.monitor_status(t)),
         "/history/list": ({},lambda t,d: runtime.operational_history(t)),
+        "/history/compare": ({"first_task_id":_string,"second_task_id":_string},lambda t,d: runtime.compare_completed_tasks(t,**d)),
+        "/routing/status": ({},lambda t,d: runtime.routing_status(t)),
         "/history/task": ({"task_id":_string},lambda t,d: runtime.task_trace(t,**d)),
         "/budget/status": ({},lambda t,d: runtime.budget_status(t)),
         "/tasks/submit": ({"recipient":_string,"permission":_string,"description":_string},
@@ -53,6 +55,7 @@ def create_server(runtime, port=0):
         "/mail/send": ({"recipient":_string,"body":_string},lambda t,d: {"id":runtime.mail.send(t,**d)}),
         "/mail/peek": ({},lambda t,d: [asdict(x) for x in runtime.mail.peek(t)]),
         "/mail/ack": ({"delivery_id":_integer},lambda t,d: runtime.mail.acknowledge(t,**d)),
+        "/memory/search": ({"query":_string,"limit":_integer},lambda t,d: runtime.memory.search(t,**d)),
         "/memory/read": ({},lambda t,d: runtime.memory.read(t)),
         "/memory/write": ({"owner":_owner,"body":_string},lambda t,d: runtime.memory.write(t,**d)),
     }

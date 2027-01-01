@@ -1,4 +1,5 @@
 """Trusted host composition; not an operating-system sandbox."""
+import hashlib
 from .auth import Sessions
 from .audit import AuditStore
 from .budget import BudgetLedger
@@ -22,7 +23,7 @@ from .task_store import TaskStore
 class SecureRuntime:
     """Host-only object. Expose only authenticated operations to clients."""
     def __init__(self, organization, database, grants, human_ids, *,
-                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False, agent_limits=None):
+                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False, agent_limits=None, task_routes=None, min_available_ram_mib=None):
         if grants is None:
             raise ValueError("Explicit grants required")
         if (models is None) != (assignments is None):
@@ -33,6 +34,12 @@ class SecureRuntime:
             raise ValueError("Unknown agent assignment")
         if agent_limits and (assignments is None or any(a not in assignments for a in agent_limits)):
             raise ValueError("Agent budget requires an assigned model")
+        if task_routes:
+            if models is None or any(agent not in organization.agents or
+                permission not in organization.agents[agent].permissions or
+                not organization.can_delegate(organization.agents[agent].manager,agent,permission)
+                for agent,permission in task_routes):
+                raise ValueError("Task routing requires a delegable permission")
         humans = frozenset(human_ids)
         sessions = Sessions()
         policy = Policy(grants)
@@ -48,9 +55,11 @@ class SecureRuntime:
         self.drafts = OrganizationDrafts(database,organization) if draft_editor else None
         self.executor = None
         self.budget = None
+        self._router = None
         if models is not None:
             self.budget = BudgetLedger(database, budget, agent_limits=agent_limits)
-            router = ModelRouter(models, assignments, budget, ledger=self.budget)
+            router = ModelRouter(models, assignments, budget, ledger=self.budget,task_routes=task_routes,min_available_ram_mib=min_available_ram_mib)
+            self._router = router
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
 
     def budget_status(self, token):
@@ -59,6 +68,12 @@ class SecureRuntime:
         if principal.kind != "human" or principal.id not in self.gateway._approvers or self.budget is None:
             self.gateway._deny(principal.id, "budget_read_denied")
         return {"remaining":self.budget.remaining,"usage":self.budget.summary(),"agent_limits":self.budget.agent_status(),"recovery":self.budget.recovery_status()}
+
+    def routing_status(self, token):
+        self._human_operation(token,"budget.read")
+        if self._router is None:
+            raise RuntimeError("Managed routing disabled")
+        return self._router.configuration()
 
     def _human_operation(self, token, operation):
         principal = self.gateway._authenticate(token)
@@ -113,3 +128,30 @@ class SecureRuntime:
         return {"tasks":self._task_store.history(),
                 "security":[dict(zip(("seq","created_utc","task_id","actor","action"),r))
                             for r in self._audit.read(100)]}
+
+
+    def compare_completed_tasks(self, token, first_task_id, second_task_id):
+        """Reviewer compares independently approved results, never approves either."""
+        self._human_operation(token,"history.read")
+        if first_task_id == second_task_id:
+            raise ValueError("Choose two distinct tasks")
+        first=self.gateway.get(token,first_task_id)
+        second=self.gateway.get(token,second_task_id)
+        if (first.state!="completed" or second.state!="completed" or first.recipient==second.recipient
+                or first.permission!=second.permission or first.description!=second.description
+                or first.permission.startswith("skill.")
+                or not isinstance(first.result,str) or not isinstance(second.result,str)):
+            raise ValueError("Require completed matching inputs and distinct agents")
+        # In managed execution, completion is reached only after independent
+        # approval. Also require approval evidence, including legacy databases.
+        for task in (first,second):
+            trace=self._task_store.trace(task.id)
+            if not any(event["action"]=="approve" and event["actor"] in self.gateway._approvers
+                       for event in trace["events"]):
+                raise ValueError("Independent approval evidence unavailable")
+        def item(task):
+            return {"task_id":task.id,"agent":task.recipient,
+                    "result_sha256":hashlib.sha256(task.result.encode("utf-8")).hexdigest()}
+        return {"first":item(first),"second":item(second),"exact_agreement":first.result==second.result,
+                "requires_human_review":True,"claims_verified":False,
+                "scope":"independent task results; agreement is not verification"}

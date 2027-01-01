@@ -1,9 +1,10 @@
 """Trusted per-agent model routing with optional durable token accounting."""
-from threading import RLock
+from threading import Lock, RLock
+from .resources import memory_snapshot
 from .models import ModelResponse
 
 class ModelRouter:
-    def __init__(self, models, assignments, budget=8192, *, ledger=None):
+    def __init__(self, models, assignments, budget=8192, *, ledger=None, task_routes=None, min_available_ram_mib=None):
         if type(budget) is not int or budget < 1:
             raise ValueError("Invalid budget")
         self._models = dict(models)
@@ -13,6 +14,25 @@ class ModelRouter:
         self._lock = RLock()
         if any(name not in self._models for name in self._assignments.values()):
             raise ValueError("Unknown model")
+        self._task_routes = dict(task_routes or {})
+        for key, name in self._task_routes.items():
+            if (not isinstance(key, tuple) or len(key) != 2 or key[0] not in self._assignments
+                    or not isinstance(key[1], str) or key[1].startswith("skill.") or name not in self._models):
+                raise ValueError("Invalid task routing")
+        if min_available_ram_mib is not None and (type(min_available_ram_mib) is not int
+                or not 256 <= min_available_ram_mib <= 32768):
+            raise ValueError("Invalid RAM threshold")
+        self._min_available_ram_mib = min_available_ram_mib
+        self._generation_slot = Lock()
+
+    def configuration(self):
+        return {"assignments":dict(self._assignments),
+                "model_labels":{alias:(getattr(adapter,"model",None) if isinstance(getattr(adapter,"model",None),str) else alias) for alias,adapter in self._models.items()},
+                "task_routes":[{"agent":agent,"permission":permission,"model":model}
+                               for (agent,permission),model in sorted(self._task_routes.items())],
+                "min_available_ram_mib":self._min_available_ram_mib,
+                "serialized_local_generation":self._min_available_ram_mib is not None,
+                "automatic_fallback":False}
 
     @property
     def remaining(self):
@@ -21,12 +41,28 @@ class ModelRouter:
         with self._lock:
             return max(0, self._remaining)
 
-    def generate(self, agent_id, prompt, *, task_id=None):
+    def generate(self, agent_id, prompt, *, task_id=None, permission=None):
+        if self._min_available_ram_mib is None:
+            return self._generate(agent_id,prompt,task_id=task_id,permission=permission)
+        if not isinstance(prompt,str) or len(prompt.encode("utf-8")) > 1200:
+            raise ValueError("Low-memory profile prompt limit is 1200 UTF-8 bytes")
+        if not self._generation_slot.acquire(blocking=False):
+            raise RuntimeError("Local model slot busy; no automatic retry")
+        try:
+            snapshot=memory_snapshot()
+            if (snapshot.get("status") != "ok"
+                    or snapshot["available_bytes"] < self._min_available_ram_mib * 1024**2):
+                raise RuntimeError("Available system memory below configured threshold or unavailable")
+            return self._generate(agent_id,prompt,task_id=task_id,permission=permission)
+        finally:
+            self._generation_slot.release()
+
+    def _generate(self, agent_id, prompt, *, task_id=None, permission=None):
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 16384:
             raise ValueError("Invalid prompt")
         if agent_id not in self._assignments:
             raise PermissionError("No assigned model")
-        name = self._assignments[agent_id]
+        name = self._task_routes.get((agent_id,permission),self._assignments[agent_id])
         reserve = len(prompt.encode("utf-8")) + 512
         if self._ledger is not None:
             reservation = self._ledger.reserve(agent_id, name, reserve, task_id=task_id)

@@ -75,6 +75,8 @@ def main():
             r=build_host(Path(folder)/"browser.sqlite3")
             sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
                       "reviewer":r.provisioner.issue_human("reviewer")}
+            r.memory.write(sessions["reviewer"],"worker","Synthetic cafe record")
+            r.memory.write(sessions["reviewer"],"lead","Synthetic cafe private other")
             with create_server(r) as server:
                 thread=threading.Thread(target=server.serve_forever,daemon=True)
                 thread.start()
@@ -122,6 +124,9 @@ def main():
                     switch("worker")
                     check("document.querySelector('#welcomeSteps').textContent.includes('Execute an approved task') && !document.querySelector('#welcomeSteps').textContent.includes('Configure an organization')")
                     check("document.querySelector('#mailList').textContent.includes('Synthetic status update')")
+                    check("!document.querySelector('#memoryPanel').hidden")
+                    js("document.querySelector('#memoryQuery').value='cafe';document.querySelector('#memorySearchForm').requestSubmit()")
+                    check("document.querySelector('#memoryMatches').textContent.includes('Synthetic cafe record') && !document.querySelector('#memoryMatches').textContent.includes('private other')")
                     button("Acknowledge")
                     check("document.querySelector('#mailList').textContent.includes('No pending messages.')")
                     js("document.querySelector('.taskrow').click()")
@@ -140,6 +145,8 @@ def main():
                     check("document.querySelector('#eventList').textContent.includes('complete')")
                     check("document.querySelector('.task-trace').textContent.includes('complete') && document.querySelector('.task-trace').textContent.includes('approve')")
                     check("!document.querySelector('#draftPanel').hidden")
+                    check("document.querySelector('#memoryPanel').hidden && document.querySelector('#memoryMatches').textContent==='' && !document.querySelector('#comparisonForm').hidden")
+                    check("document.querySelector('#budgetContent').textContent.includes('Active routing')")
                     check("document.querySelector('.setup-help').textContent.includes('init new-workspace --organization organization-draft.json')")
                     check("document.querySelector('#sampleList').textContent.includes('CPU')")
                     check("document.querySelector('#presetSelect').options.length===6")
@@ -168,6 +175,8 @@ def main():
                     js("const original=URL.createObjectURL;URL.createObjectURL=(blob)=>{blob.text().then(t=>window.testProfile=JSON.parse(t));return original(blob)};document.querySelector('#profileForm').requestSubmit()")
                     check("document.querySelector('#status').textContent==='Validated profile exported. Active host unchanged.' && window.testProfile?.budget===4096 && window.testProfile?.backend==='ollama'")
                     check("document.querySelector('#budgetContent').textContent.includes('Estimated token budget remaining')")
+                    js("delete window.testProfile;document.querySelector('#profileLowMemory').checked=true;document.querySelector('#profileLowMemory').dispatchEvent(new Event('change'));document.querySelector('.profile-task-routes').value='research=synthetic-other';document.querySelector('#profileForm').requestSubmit()")
+                    check("window.testProfile?.schema===2 && window.testProfile?.task_model_overrides.worker.research==='synthetic-other' && window.testProfile?.local_resource_policy.min_available_ram_mib===2048")
                     js("delete window.testProfile")
 
                     check("!document.querySelector('#orgList').textContent.includes('editor')")

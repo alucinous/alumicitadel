@@ -1,6 +1,7 @@
 """Persistent scoped memory with explicit trusted-human approval of writes."""
 import sqlite3
 from contextlib import closing
+from .retrieval import rank_texts
 
 class Memory:
     def __init__(self, path, sessions, approvers, organization, *, policy=None):
@@ -27,12 +28,31 @@ class Memory:
         with closing(sqlite3.connect(self._path)) as db, db:
             db.execute("INSERT INTO memories(owner,body,approver) VALUES (?,?,?)", (owner,body,p.id))
 
-    def read(self, token):
+    def _reader(self, token):
         p = self._sessions.authenticate(token)
         if self._policy is not None:
             self._policy.require(p, "memory.read")
         if p.kind != "agent" or p.id not in self._org.agents or "memory.read" not in self._org.agents[p.id].permissions:
             raise PermissionError("Memory denied")
+        return p
+
+    def read(self, token):
+        p=self._reader(token)
         with closing(sqlite3.connect(self._path)) as db:
             return db.execute("SELECT owner,body FROM memories WHERE owner IS NULL OR owner=? ORDER BY id DESC LIMIT 100", (p.id,)).fetchall()
 
+
+
+    def search(self, token, query, limit=5):
+        """Search only the same visible 100 records, no implicit model injection."""
+        p=self._reader(token)
+        with closing(sqlite3.connect(self._path)) as db:
+            rows=db.execute("SELECT id,owner,body FROM memories WHERE owner IS NULL OR owner=? ORDER BY id DESC LIMIT 100",(p.id,)).fetchall()
+        ranked=rank_texts(query,((row[0],row[2]) for row in rows),limit=limit)
+        visible={row[0]:(row[1],row[2]) for row in rows}
+        for item in ranked:
+            owner,body=visible[item["id"]]
+            item.update(owner=owner,text=body[:1200],truncated=len(body)>1200)
+        return {"method":"lexical sparse cosine; not semantic embeddings","candidate_count":len(rows),
+                "candidate_limit":100,"results":ranked,"requires_human_review":True,
+                "automatic_context_injection":False}

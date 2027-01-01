@@ -1,0 +1,125 @@
+name: Publish verified Beta 2
+on:
+  push:
+    branches: [main]
+    paths: ["release/beta2.json"]
+permissions:
+  contents: read
+concurrency:
+  group: alumicitadel-beta2-publication
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      target: ${{ steps.manifest.outputs.target }}
+      tag: ${{ steps.manifest.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify explicit release request, exact target and workflow evidence
+        id: manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest=release/beta2.json
+          jq -e 'keys==["artifact","runs","target","version"] and .version=="0.1.0b2" and (.target|test("^[a-f0-9]{40}$")) and (.runs|keys==["browser","live","nano","package","tests"]) and ([.runs[]|type=="number" and .>0 and .==floor]|all) and (.artifact|keys==["digest","id"]) and (.artifact.id|type=="number" and .>0 and .==floor) and (.artifact.digest|test("^sha256:[a-f0-9]{64}$"))' "$manifest" >/dev/null
+          target="$(jq -r .target "$manifest")"
+          tag="v$(jq -r .version "$manifest")"
+          git merge-base --is-ancestor "$target" HEAD
+          git show "$target:pyproject.toml" | python -c 'import sys,tomllib; assert tomllib.loads(sys.stdin.read())["project"]["version"]=="0.1.0b2"'
+          for pair in 'tests:Tests' 'browser:Integration smoke' 'live:Live service integrations' 'package:Preview package' 'nano:Nemotron local CPU smoke'; do
+            key="${pair%%:*}"
+            name="${pair#*:}"
+            run_id="$(jq -r ".runs.$key" "$manifest")"
+            gh api "repos/$GH_REPO/actions/runs/$run_id" | jq -e --arg sha "$target" --arg name "$name" '.head_sha==$sha and .head_branch=="main" and .event=="push" and .name==$name and .status=="completed" and .conclusion=="success"' >/dev/null
+          done
+          package_run="$(jq -r .runs.package "$manifest")"
+          artifact_id="$(jq -r .artifact.id "$manifest")"
+          artifact_digest="$(jq -r .artifact.digest "$manifest")"
+          gh api "repos/$GH_REPO/actions/runs/$package_run/artifacts?per_page=100" | jq -e --argjson id "$artifact_id" --arg digest "$artifact_digest" --arg sha "$target" '[.artifacts[]|select(.name=="alumicitadel-preview-candidate")] | length==1 and .[0].id==$id and .[0].digest==$digest and .[0].expired==false and .[0].workflow_run.head_sha==$sha' >/dev/null
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "All five workflows and exact package artifact verified for $target"
+      - name: Download and reverify the exact candidate distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ steps.manifest.outputs.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" =~ ^[a-f0-9]{40}$ ]]
+          out="$RUNNER_TEMP/beta-release"
+          package_run="$(jq -r .runs.package release/beta2.json)"
+          gh run download "$package_run" --name alumicitadel-preview-candidate --dir "$out"
+          git show "$TARGET:tools/verify_candidate.py" > "$RUNNER_TEMP/verify_candidate.py"
+          python "$RUNNER_TEMP/verify_candidate.py" "$out" --version 0.1.0b2 > "$RUNNER_TEMP/reverified.json"
+          python - "$out/candidate-report.json" "$RUNNER_TEMP/reverified.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          a, b = (json.loads(Path(p).read_text()) for p in sys.argv[1:])
+          if a != b:
+              raise SystemExit("Candidate verification receipt differs from re-verification")
+          print("Verified candidate wheel and source metadata, hashes and runtime equivalence")
+          PY
+          cp release/beta2-notes.md "$out/RELEASE_NOTES.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-beta2-release-assets
+          path: |
+            ${{ runner.temp }}/beta-release/dist/alumicitadel-0.1.0b2-py3-none-any.whl
+            ${{ runner.temp }}/beta-release/dist/alumicitadel-0.1.0b2.tar.gz
+            ${{ runner.temp }}/beta-release/SHA256SUMS.txt
+            ${{ runner.temp }}/beta-release/RELEASE_NOTES.md
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-beta2-release-assets
+          path: verified
+      - name: Publish experimental GitHub prerelease without rewriting tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ needs.verify.outputs.target }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" =~ ^[a-f0-9]{40}$ && "$TAG" == "v0.1.0b2" ]]
+          cd verified
+          sha256sum --strict --check SHA256SUMS.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing automatic modification"
+            exit 1
+          fi
+          if ref="$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha' 2>/dev/null)"; then
+            [[ "$ref" == "$TARGET" ]] || { echo "Existing tag points elsewhere"; exit 1; }
+          else
+            gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$TARGET" --jq '.ref'
+          fi
+          gh release create "$TAG" --verify-tag --prerelease --latest=false \
+            --title "AlumiCitadel 0.1.0b2 — Experimental Beta" \
+            --notes-file RELEASE_NOTES.md \
+            dist/alumicitadel-0.1.0b2-py3-none-any.whl \
+            dist/alumicitadel-0.1.0b2.tar.gz SHA256SUMS.txt
+          gh release view "$TAG" --json url,isPrerelease,isDraft,tagName,assets | jq -e 'select(.isPrerelease==true and .isDraft==false and .tagName=="v0.1.0b2" and ([.assets[].name]|sort)==["SHA256SUMS.txt","alumicitadel-0.1.0b2-py3-none-any.whl","alumicitadel-0.1.0b2.tar.gz"])'

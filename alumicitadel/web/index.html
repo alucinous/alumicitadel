@@ -11,7 +11,7 @@
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main id="mainContent" tabindex="-1">
@@ -58,12 +58,25 @@
       <form id="mailForm"><h3>Send a message</h3><label>Recipient<select id="mailRecipient" required></select></label><label>Message<textarea id="mailBody" rows="3" required maxlength="8192"></textarea></label><button type="submit">Send message</button></form>
     </div>
   </section>
+  <section id="memoryPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="memoryTitle">
+    <div class="sectionhead"><div><h2 id="memoryTitle">Memory search</h2><p>Search your visible shared and personal records. Lexical ranking, not semantic verification.</p></div></div>
+    <form id="memorySearchForm">
+      <label>Search terms<input id="memoryQuery" required maxlength="512"></label><button type="submit">Search memory</button>
+    </form>
+    <div id="memoryMatches" aria-live="polite" class="eventlist"></div>
+  </section>
   <section id="monitorPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="monitorPanelTitle">
-    <div class="sectionhead"><div><h2 id="monitorPanelTitle">Resource monitoring</h2><p>Sampled on refresh · host process only, excluding the model server and containers.</p></div></div>
+    <div class="sectionhead"><div><h2 id="monitorPanelTitle">Resource monitoring</h2><p>Sampled on refresh · host process and system-wide available RAM. Not model peak RAM or VRAM.</p></div></div>
     <div id="resourceMetrics" class="metrics"></div>
     <h3 id="sampleTitle">Recent resource samples</h3><div id="sampleList" class="eventlist"></div>
     <h3 id="eventTitle">Operational history</h3><p>Most recent task and security events; old task timestamps may be unavailable.</p>
     <div id="eventList" class="eventlist"></div>
+    <form id="comparisonForm" hidden>
+      <h3>Independent task comparison</h3><p>Choose two completed tasks with identical inputs and different recipients. Agreement is not a factual verification.</p>
+      <div class="formgrid"><label>First task<select id="compareFirst" required></select></label><label>Second task<select id="compareSecond" required></select></label></div>
+      <button type="submit">Compare results</button>
+      <div id="comparisonResult" aria-live="polite"></div>
+    </form>
   </section>
   <section id="draftPanel" class="panel editorpanel" tabindex="-1" hidden aria-labelledby="draftPanelTitle">
     <div class="sectionhead"><div><h2 id="draftPanelTitle">Organization draft</h2><p>Drafts do not modify the active organization or session permissions.</p></div><span id="draftRevision" class="pill"></span></div>
@@ -83,6 +96,11 @@
         <div class="formgrid"><label>Backend<select id="profileBackend"><option value="mock">Offline mock (default)</option><option value="ollama">Local Ollama</option><option value="docker-mock">Docker fixed mock</option></select></label><label>Global token allowance<input id="profileBudget" type="number" min="1" max="1000000000000" step="1" value="8192" required></label></div>
         <label id="profileModelLabel" hidden>Default installed model<input id="profileModel" maxlength="128" placeholder="qwen2.5:3b"></label>
         <label id="profileImageLabel" hidden>Trusted installed image ID<input id="profileImage" maxlength="71" placeholder="sha256:…"></label>
+        <div id="profileAdvanced" hidden>
+          <label><input id="profileLowMemory" type="checkbox"> Opt in to task-specific local models and low-memory mode</label>
+          <label id="profileRamLabel" hidden>Minimum available system RAM (MiB)<input id="profileRam" type="number" min="256" max="32768" step="1" value="2048"></label>
+          <p>Low-memory mode requests sequential 2,048-token contexts and unloads each model; tasks are limited to 1,200 UTF-8 prompt bytes. No automatic fallback.</p>
+        </div>
         <p>Optional limits are estimated accounting allowances, not hard provider-side token caps. Only agents with a manager can execute.</p>
         <div id="profileRows" class="profile-rows"></div>
         <button type="submit">Validate and export profile</button>
