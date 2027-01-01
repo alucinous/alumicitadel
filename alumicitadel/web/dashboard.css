@@ -44,3 +44,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .taskrow[aria-pressed="true"]{border-left:4px solid var(--accent)}
 #recoveryPanel .tasklist{margin-top:12px}#runningList button{text-align:left;overflow-wrap:anywhere;max-width:100%}
 @media(max-width:650px){.sidebar nav a{min-height:36px;display:flex;align-items:center}}
+
+/* Keyboard-scrolling regions and visible control boundaries. */
+input,select,textarea,.secondary{border-color:#788696}
+[role="region"][tabindex="0"]:focus-visible,.eventgroup:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.bottomgrid h2,.editorpanel>h2,.editorpanel>.sectionhead h2{font-size:20px;letter-spacing:-.25px}
+@media(max-width:650px){
+  .sidebar nav a{min-height:44px}
+  button,input,select,textarea{min-height:44px}
+  .filter select{min-height:44px}
+}

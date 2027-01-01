@@ -43,11 +43,11 @@ function reset(message="",focus=true) {
   if(focus)$("token").focus();
 }
 async function exclusive(fn) {
-  if(busy)return;busy=true;const generation=epoch;
+  if(busy)return;busy=true;const generation=epoch, previouslyFocused=document.activeElement;
   $("workspace").setAttribute("aria-busy","true");
   document.querySelectorAll("button").forEach(b=>b.disabled=true);
   try{await fn();}catch(err){if(generation===epoch)notice(err.message||"Request failed.",true);}
-  finally{if(generation===epoch){busy=false;$("workspace").removeAttribute("aria-busy");document.querySelectorAll("button").forEach(b=>b.disabled=false);}}
+  finally{if(generation===epoch){busy=false;$("workspace").removeAttribute("aria-busy");document.querySelectorAll("button").forEach(b=>b.disabled=false);if(document.activeElement===document.body&&previouslyFocused?.isConnected&&!previouslyFocused.closest("[hidden]"))previouslyFocused.focus({preventScroll:true});}}
 }
 $("loginForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
   const generation=epoch, started=performance.now();
@@ -98,6 +98,11 @@ $("welcomeToggle").addEventListener("click",()=>{
 });
 $("refresh").addEventListener("click",()=>exclusive(refresh));
 $("filter").addEventListener("change",renderRows);
+function scrollRegion(text,label){
+  const region=element("div",text,"detail-text");
+  region.tabIndex=0;region.setAttribute("role","region");region.setAttribute("aria-label",label);
+  return region;
+}
 function badge(state){const e=element("span",state,"pill");e.dataset.state=state;return e;}
 function renderRows(){
   const list=$("tasklist");list.replaceChildren();
@@ -164,11 +169,11 @@ async function refreshRunning(){
 async function showTask(id,focus=false){
   const t=await api("/tasks/read",{task_id:id});selected=id;renderRows();
   const state=$("taskState");state.textContent=t.state;state.dataset.state=t.state;state.hidden=false;
-  const detail=$("detail");detail.replaceChildren(element("p",t.id),element("div","Delegation","detail-label"),element("div",t.sender+" → "+t.recipient+" · "+t.permission,"detail-text"),element("div","Description","detail-label"),element("div",t.description,"detail-text"));
+  const detail=$("detail");detail.replaceChildren(element("p",t.id),element("div","Delegation","detail-label"),element("div",t.sender+" → "+t.recipient+" · "+t.permission,"detail-text"),element("div","Description","detail-label"),scrollRegion(t.description,"Task description"));
   if(t.parent_id){detail.append(element("div","Linked parent","detail-label"),element("div",t.parent_id,"detail-text"));}
   if(t.state==="failed")detail.append(element("p","Execution failed or was recovered. Inspect operational history; submit a new task only after the cause is resolved and obtain independent approval again."));
   if(t.state==="running"&&session.kind==="human")detail.append(element("p","Recovery is for interrupted tasks only; it cannot release budget reservations or retry automatically."));
-  if(t.result!==null&&t.result!==undefined)detail.append(element("div","Result","detail-label"),element("div",t.result,"detail-text"));
+  if(t.result!==null&&t.result!==undefined)detail.append(element("div","Result","detail-label"),scrollRegion(t.result,"Task result"));
   const actions=$("actions");actions.replaceChildren();
   function action(label,route,grant,cls="",confirmText=""){
     if(!allowed(grant))return;
@@ -199,7 +204,7 @@ async function refreshMail(){
     if(!deliveries.length)list.append(element("p","No pending messages."));
     for(const m of deliveries){
       const item=element("div",undefined,"orgrow");const info=element("div","From "+m.sender);
-      info.append(element("p",m.body,"detail-text"));item.append(info);
+      info.append(scrollRegion(m.body,"Message from "+m.sender));item.append(info);
       if(allowed("mail.ack")){
         const ack=element("button","Acknowledge","secondary");
         ack.addEventListener("click",()=>exclusive(async()=>{await api("/mail/ack",{delivery_id:m.id});await refreshMail();notice("Message acknowledged.");}));
@@ -239,8 +244,8 @@ function renderDraft(){
   for(const a of draft.organization.agents){
     const row=element("button",undefined,"taskrow"+(draftAgent===a.id?" selected":""));
     const info=element("div",a.role);info.append(element("small",a.id+(a.manager?" → "+a.manager:" · root")));
-    row.append(info,element("small",String(a.permissions.length)+" permissions"));
-    row.addEventListener("click",()=>selectDraft(a.id));list.append(row);
+    row.setAttribute("aria-pressed",String(draftAgent===a.id));row.append(info,element("small",String(a.permissions.length)+" permissions"));
+    row.addEventListener("click",()=>{selectDraft(a.id);$("draftFormTitle").focus();});list.append(row);
   }
 }
 function selectDraft(id){
@@ -255,7 +260,7 @@ function selectDraft(id){
   managers.value=a?.manager||(!a?draft.organization.agents.find(x=>x.manager===null)?.id||"":"");
   $("draftRemove").hidden=!a;renderDraft();
 }
-$("draftNew").addEventListener("click",()=>selectDraft(null));
+$("draftNew").addEventListener("click",()=>{selectDraft(null);$("draftId").focus();});
 $("draftAgentForm").addEventListener("submit",e=>{
   e.preventDefault();if(!draft)return;
   const id=$("draftId").value.trim(), role=$("draftRole").value.trim();
@@ -290,9 +295,9 @@ function resetProfile(){
     const row=element("div",undefined,"profile-row");row.dataset.agent=a.id;
     const title=element("div",a.role+" ("+a.id+")","profile-agent");
     const capLabel=element("label","Token allowance (optional)"),cap=element("input");
-    cap.type="number";cap.min="1";cap.max="1000000000000";cap.step="1";cap.className="profile-cap";capLabel.append(cap);
+    cap.type="number";cap.min="1";cap.max="1000000000000";cap.step="1";cap.className="profile-cap";cap.setAttribute("aria-label","Token allowance (optional) for "+a.id);capLabel.append(cap);
     const modelLabel=element("label","Ollama override (optional)"),model=element("input");
-    model.maxLength=128;model.className="profile-override";modelLabel.className="profile-override-label";modelLabel.append(model);
+    model.maxLength=128;model.className="profile-override";model.setAttribute("aria-label","Ollama override (optional) for "+a.id);modelLabel.className="profile-override-label";modelLabel.append(model);
     row.append(title,capLabel,modelLabel);$("profileRows").append(row);
   }
   updateProfileBackend();
@@ -345,7 +350,7 @@ async function refreshMonitor(){
   if(allowed("history.read")){
     const events=await api("/history/list");
     for(const [label,records] of [["Task events",events.tasks],["Security events",events.security]]){
-      const group=element("section",undefined,"eventgroup");group.append(element("h4",label));
+      const group=element("section",undefined,"eventgroup");group.tabIndex=0;group.setAttribute("aria-label",label);group.append(element("h4",label));
       if(!records.length)group.append(element("p","No events"));
       for(const e of records){const row=element("div",undefined,"eventrow");row.append(element("strong",e.action),element("span",e.actor+" · "+(e.task_id||"").slice(0,12)),element("small",e.created_utc||"Legacy timestamp unavailable"));group.append(row);}
       list.append(group);

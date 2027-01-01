@@ -36,6 +36,17 @@ as a prerelease with the wheel, source distribution and checksum manifest.
 - [ ] Review registry account/authentication and publication readiness; no automatic PyPI publishing.
 - [ ] Obtain genuine user feedback where available; do not imply external adoption or program eligibility.
 
+## Pre-Beta candidate validation
+
+- Verify the [candidate distributions](publishing.md) together; the packaging
+  workflow runs the bounded archive, metadata, checksum, wheel RECORD and
+  runtime equivalence checks before upload and on each installer matrix job.
+- Run the real browser's targeted accessibility checks; these are not a
+  substitute for the manual keyboard/screen-reader acceptance.
+- Use the [Windows operator acceptance](operator-acceptance.md) checklist and
+  retain only sanitized results. Do not mark independent Windows acceptance
+  or registry authentication complete without direct evidence.
+
 ## Pre-Beta internal review
 
 See [audit findings and remaining limits](prebeta-audit.md). Validate transactional

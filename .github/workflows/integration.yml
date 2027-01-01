@@ -12,6 +12,8 @@ on:
       - "alumicitadel/web/**"
       - "alumicitadel/host.py"
       - "tools/dashboard_browser_smoke.py"
+      - "tools/dashboard_accessibility.py"
+      - "pyproject.toml"
 permissions:
   contents: read
 jobs:

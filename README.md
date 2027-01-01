@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** The [published 0.1.0a1 alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) has been preserved; main now targets the next development preview (`0.1.0a2.dev2`). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** The [published 0.1.0a1 alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) has been preserved; main now targets the next development preview (`0.1.0a2.dev3`). Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 

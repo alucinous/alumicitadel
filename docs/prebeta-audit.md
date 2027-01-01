@@ -31,3 +31,19 @@ label a candidate Beta merely because mock tests pass.
 
 See [operator guide](operator-guide.md), [security policy](../SECURITY.md)
 and [release checklist](release-checklist.md).
+
+
+## Targeted accessibility regression coverage
+
+The real Chromium smoke checks visible navigation targets and keyboard skip
+activation, section heading order, duplicate IDs, named exposed controls in
+Chromium's accessibility tree, per-agent distinct profile controls, computed
+text contrast on solid backgrounds, and horizontal overflow in the tested
+states. Keyboard focus moves to the selected draft form; description, result
+and event history can be reached by keyboard. Mobile controls have larger
+targets and form borders are more visible.
+
+These checks sample only the synthetic fixture, not all possible data, browser
+versions, contrast modes or assistive technologies. They do not certify WCAG
+conformance. See [operator acceptance](operator-acceptance.md) for the remaining
+manual checks on Windows.

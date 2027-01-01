@@ -17,6 +17,25 @@ python -m build
 python -m twine check dist/*
 ```
 
+The candidate pipeline records SHA-256 digests of both distributions and runs
+the standard-library verifier before artifact upload and again before each
+independent installer check. From a trusted checkout, with the downloaded
+artifact containing `dist/` and `SHA256SUMS.txt`, run:
+
+```bash
+python tools/verify_candidate.py candidate-artifact --version 0.1.0a2.dev3
+```
+
+Use the exact version declared in the candidate's `pyproject.toml` rather than
+reusing the example for a later release. The verifier checks both file hashes,
+name/version, license expression, Python requirement, no runtime dependencies,
+wheel RECORD, required runtime and source files, safe bounded archive members,
+and byte-for-byte equivalence of packaged runtime files. It reads archives
+without extracting or executing them. This is not a signed provenance statement
+or malicious-code scanner; trust the reviewed commit and artifact source.
+The generated `candidate-report.json` is a verification receipt, not proof of
+publication.
+
 Check the version, MIT license, README, package contents, checksum manifest,
 and independent wheel installation. Do not reuse an already released
 version for different bytes. Confirm the Windows/Linux, browser, Docker,
