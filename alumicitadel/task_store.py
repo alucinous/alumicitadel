@@ -19,6 +19,16 @@ class TaskStore:
                 db.execute("ALTER TABLE task_events ADD COLUMN created_utc TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS task_events_task_seq ON task_events(task_id,seq)")
 
+    @staticmethod
+    def insert_new(db, task, event):
+        """Insert a pending task and its event on the caller's transaction."""
+        if (event.task_id != task.id or task.state != "pending" or task.result is not None
+                or event.action != "submitted" or event.actor != task.sender):
+            raise ValueError("Invalid initial task event")
+        db.execute("INSERT INTO tasks VALUES (?, ?, 0)", (task.id,json.dumps(asdict(task))))
+        db.execute("INSERT INTO task_events(task_id,actor,action,created_utc) VALUES (?,?,?,?)",
+                   (event.task_id,event.actor,event.action,datetime.now(timezone.utc).isoformat()))
+
     def save(self, task, event, expected_revision=None):
         if event.task_id != task.id:
             raise ValueError("Event does not match task")

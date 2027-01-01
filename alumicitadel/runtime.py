@@ -11,6 +11,7 @@ from .leases import ExecutionLeases
 from .memory import Memory
 from .monitor import ResourceMonitor
 from .policy import Policy
+from .planning import Planning
 from .presets import catalog
 from .config import parse_organization
 from .profile import make_profile
@@ -60,6 +61,7 @@ class SecureRuntime:
         self.budget = None
         self._router = None
         self._semantic = None
+        self.planning = None
         if models is not None:
             self.budget = BudgetLedger(database, budget, agent_limits=agent_limits)
             router = ModelRouter(models, assignments, budget, ledger=self.budget,task_routes=task_routes,min_available_ram_mib=min_available_ram_mib)
@@ -67,6 +69,8 @@ class SecureRuntime:
             if semantic_embedder is not None:
                 self._semantic = SemanticRetriever(semantic_embedder,router,self.budget)
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
+            self.planning = Planning(self._task_store,self.gateway,executable_agents=assignments,
+                                     skill_names=skills.names if skills is not None else ())
 
     def semantic_search(self, token, query, limit, mode):
         return self.memory.semantic_search(token,query,limit,mode,retriever=self._semantic)

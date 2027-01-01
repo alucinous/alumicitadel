@@ -1,0 +1,46 @@
+name: Supervised planning local CPU evaluation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/supervised-planning.yml"
+      - "alumicitadel/planning.py"
+      - "alumicitadel/task_store.py"
+      - "alumicitadel/runtime.py"
+      - "alumicitadel/host.py"
+      - "alumicitadel/local_api.py"
+      - "tools/live_planning_smoke.py"
+permissions:
+  contents: read
+jobs:
+  local-planning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare disposable cloud-disabled CPU Ollama
+        run: |
+          docker pull ollama/ollama:latest
+          docker image inspect --format '{{.Id}}' ollama/ollama:latest
+          docker run -d --name citadel-planning -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          for i in {1..30}; do if curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null; then break; fi; sleep 2; done
+          curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec citadel-planning ollama pull qwen2.5:3b
+          docker exec citadel-planning ollama --version
+          docker exec citadel-planning ollama list
+      - name: Evaluate real structured proposals and approval boundaries
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m tools.live_planning_smoke --ollama-model qwen2.5:3b | tee planning-evaluation.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: planning-evaluation
+          path: planning-evaluation.json
+          if-no-files-found: ignore
+      - if: always()
+        run: docker rm -f citadel-planning || true

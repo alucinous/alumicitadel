@@ -68,3 +68,5 @@ input,select,textarea,.secondary{border-color:#788696}
 #comparisonForm{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
 #memoryMatches{margin-top:12px}
 #memoryMatches .detail-text{max-height:180px;overflow-wrap:anywhere}
+
+.plan-step{min-width:0;border:1px solid var(--border, #d5dbe1);border-radius:8px;padding:12px;margin:10px 0;overflow-wrap:anywhere}.plan-step legend{font-weight:600}.plan-choices{display:grid;gap:6px;max-height:240px;overflow-y:auto}.plan-choices label{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}.plan-choices input[type=checkbox]{width:auto;flex:none}.plan-step .pill{margin-left:8px}#planDetail{min-width:0;overflow-wrap:anywhere}#planDetail button{margin:4px 4px 4px 0}#planCreateArea{margin-top:20px}#planCreateArea fieldset{min-width:0}

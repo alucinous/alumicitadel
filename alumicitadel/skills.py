@@ -16,6 +16,10 @@ class SkillRegistry:
             raise ValueError("Invalid skill registration")
         self._skills = MappingProxyType(values)
 
+    @property
+    def names(self):
+        return tuple(self._skills)
+
     def invoke(self, name, text):
         if name not in self._skills:
             raise PermissionError("Skill not registered")
