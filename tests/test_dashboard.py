@@ -88,6 +88,31 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.post("/tasks/list",self.reviewer)[1]["data"][0]["state"],"completed")
         self.assertLess(self.post("/budget/status",self.reviewer)[1]["data"]["remaining"],8192)
 
+    def test_reviewer_task_trace_is_scoped_and_contains_no_task_body(self):
+        _, task = self.post("/tasks/submit", self.lead, {"recipient":"worker","permission":"research","description":"private synthetic detail"})
+        task_id = task["data"]["id"]
+        _, other = self.post("/tasks/submit", self.lead, {"recipient":"worker","permission":"research","description":"other synthetic task"})
+        body = {"task_id":task_id}
+        self.assertEqual(self.post("/history/task", self.lead, body)[0], 403)
+        self.assertEqual(self.post("/history/task", self.worker, body)[0], 403)
+        self.assertEqual(self.post("/history/task", self.reviewer, {"task_id":"absent"})[0], 403)
+        self.assertEqual(self.post("/tasks/approve", self.reviewer, body)[0], 200)
+        self.assertEqual(self.post("/tasks/run", self.worker, body)[0], 200)
+        status, response = self.post("/history/task", self.reviewer, body)
+        self.assertEqual(status, 200)
+        trace = response["data"]
+        self.assertEqual(trace["task_id"], task_id)
+        self.assertFalse(trace["truncated"])
+        self.assertEqual([event["action"] for event in trace["events"]], ["submitted","approve","start","complete"])
+        self.assertEqual([event["seq"] for event in trace["events"]], sorted(event["seq"] for event in trace["events"]))
+        self.assertEqual(trace["events"][1]["actor"], "reviewer")
+        self.assertTrue(all(event["created_utc"] for event in trace["events"]))
+        self.assertNotIn(other["data"]["id"], str(trace))
+        self.assertNotIn("private synthetic detail", str(trace))
+        self.assertNotIn("Simulated response", str(trace))
+        self.assertNotIn(self.reviewer, str(trace))
+        self.assertEqual(self.post("/history/task", self.reviewer, {**body,"limit":1000})[0], 400)
+
     def test_workflows_are_inactive_and_backend_compatible(self):
         # Use the committed JSON bodies through the real HTTP API. This does
         # not substitute for importing/running them inside an n8n installation.

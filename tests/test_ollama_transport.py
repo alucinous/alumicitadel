@@ -11,12 +11,13 @@ from alumicitadel.runtime import SecureRuntime
 class OllamaTransportTests(unittest.TestCase):
     def setUp(self):
         self.requests=[]
+        self.inventory={"models":[{"name":"fixture:1"}]}
         outer=self
         class Fixture(BaseHTTPRequestHandler):
             def log_message(self,*args): pass
             def do_GET(self):
                 outer.requests.append((self.path,None))
-                self.reply({"models":[{"name":"fixture:1"}]})
+                self.reply(outer.inventory)
             def do_POST(self):
                 body=json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.requests.append((self.path,body))
@@ -40,6 +41,21 @@ class OllamaTransportTests(unittest.TestCase):
         self.assertFalse(OllamaModel("missing",port=self.server.server_port).check_installed())
         self.assertEqual(self.requests,[("/api/tags",None),("/api/tags",None)])
 
+    def test_remote_missing_or_ambiguous_inventory_never_posts_a_prompt(self):
+        for rows in (
+            [],
+            [{"name":"fixture:1","remote_model":"remote"}],
+            [{"name":"fixture:1","remote_host":"https://example.invalid"}],
+            [{"name":"fixture:1"},{"model":"fixture:1"}],
+            [{"name":"fixture:1","remote_host":False}],
+        ):
+            self.inventory={"models":rows}
+            self.requests.clear()
+            self.assertFalse(self.model.check_installed())
+            with self.assertRaises(RuntimeError):
+                self.model.generate("synthetic prompt")
+            self.assertEqual(self.requests,[("/api/tags",None),("/api/tags",None)])
+
     def test_actual_http_supervised_inference_contract(self):
         with tempfile.TemporaryDirectory() as folder:
             org=Organization([Agent("lead","Lead",permissions={"research"}),Agent("worker","Worker","lead",{"research"})])
@@ -54,8 +70,31 @@ class OllamaTransportTests(unittest.TestCase):
             runtime.gateway.transition(runtime.provisioner.issue_human("human"),task.id,"approve")
             self.assertEqual(runtime.executor.run(token,task.id),"fixture result")
             self.assertEqual(runtime.budget.remaining,8192-13)
-            path,body=self.requests[0]
+            self.assertEqual(self.requests[0],("/api/tags",None))
+            path,body=self.requests[1]
             self.assertEqual(path,"/api/generate")
             self.assertEqual(body["model"],"fixture:1")
             self.assertEqual(body["options"]["num_predict"],512)
             self.assertFalse(body["stream"])
+
+    def test_approved_remote_entry_fails_without_provider_prompt_or_automatic_retry(self):
+        self.inventory={"models":[{"name":"fixture:1","remote_model":"cloud-model"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            org=Organization([Agent("lead","Lead",permissions={"research"}),Agent("worker","Worker","lead",{"research"})])
+            runtime=SecureRuntime(org,Path(folder)/"fixture.db",{
+                "lead":{"task.submit","task.read"},"worker":{"task.execute"},"human":{"task.approve"}
+            },{"human"},models={"local":self.model},assignments={"worker":"local"})
+            lead=runtime.provisioner.issue_agent("lead")
+            worker=runtime.provisioner.issue_agent("worker")
+            human=runtime.provisioner.issue_human("human")
+            task=runtime.gateway.submit(lead,"worker","research","synthetic")
+            runtime.gateway.transition(human,task.id,"approve")
+            with self.assertRaises(RuntimeError):
+                runtime.executor.run(worker,task.id)
+            self.assertEqual(runtime.gateway.get(lead,task.id).state,"failed")
+            self.assertEqual(self.requests,[("/api/tags",None)])
+            self.assertLess(runtime.budget.remaining,8192)
+            self.assertEqual(runtime.budget.recovery_status()["open_reservations"],0)
+            with self.assertRaises(PermissionError):
+                runtime.executor.run(worker,task.id)
+            self.assertEqual(self.requests,[("/api/tags",None)])

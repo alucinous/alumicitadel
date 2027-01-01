@@ -33,7 +33,9 @@ There is no security response SLA. Do not expose the loopback API publicly.
   reservations are not refunded or automatically resolved.
 - Local Ollama inference is explicitly selected by the operator. Configure
   the Ollama server itself to disable cloud features if offline operation is
-  required. Token estimates are not guaranteed hard provider quotas.
+  required. Inventory preflight rejects missing, ambiguous and explicitly
+  remote entries, but cannot prove a daemon never proxies a request. Token
+  estimates are not guaranteed hard provider quotas.
 
 See [runtime notes](docs/runtime.md) and [operator guide](docs/operator-guide.md)
 for current limits. The host, local model service, OS and installed code must

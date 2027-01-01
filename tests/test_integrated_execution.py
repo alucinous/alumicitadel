@@ -213,7 +213,11 @@ class IntegratedRuntimeTests(unittest.TestCase):
     def test_ollama_usage_parsing(self):
         with patch("alumicitadel.models.urllib.request.build_opener") as build:
             response = build.return_value.open.return_value.__enter__.return_value
-            response.read.return_value = b'{"done":true,"response":"hello","prompt_eval_count":8,"eval_count":3}'
+            response.read.side_effect = [
+                b'{"models":[{"name":"local"}]}',
+                b'{"done":true,"response":"hello","prompt_eval_count":8,"eval_count":3}']
             self.assertEqual(OllamaModel("local").generate_with_usage("study"),ModelResponse("hello",11))
-            response.read.return_value = b'{"done":true,"response":"hello","prompt_eval_count":true,"eval_count":3}'
+            response.read.side_effect = [
+                b'{"models":[{"name":"local"}]}',
+                b'{"done":true,"response":"hello","prompt_eval_count":true,"eval_count":3}']
             self.assertIsNone(OllamaModel("local").generate_with_usage("study").tokens)
