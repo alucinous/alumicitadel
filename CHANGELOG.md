@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.1.0b1 — experimental Beta candidate (unreleased)
+## 0.1.0b2.dev0 — unreleased development preview
+
+- Start the next development version after the immutable Beta release; update release links and public CI evidence.
+
+## 0.1.0b1 — experimental Beta (GitHub prerelease)
 
 - Accept bounded, unreflected query strings only on the static dashboard entry GET; preserve exact matching for assets and API routes.
 - Add regression coverage for query handling, route boundaries and origin checks.
-- Include candidate notes and explicit release gates. No release tag or registry upload is created by candidate builds.
+- Include candidate notes and explicit release gates. Published as [a GitHub prerelease](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1) with verified wheel, source archive and checksum manifest; no package registry upload.
 - Retain the independent disposable n8n workflow smoke harness from the preceding development preview.
 
 ## 0.1.0a2.dev3 — unreleased development preview

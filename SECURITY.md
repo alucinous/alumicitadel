@@ -6,8 +6,8 @@ Use synthetic, non-sensitive data in all experimental builds and private workspa
 
 ## Supported version and scope
 
-The published alpha and the first Beta candidate, 0.1.0b1, are experimental
-previews, not supported production deployments. Security fixes are applied to the current development branch.
+The published Alpha, published Beta 0.1.0b1, and subsequent development previews
+are experimental builds, not supported production deployments. Security fixes are applied to the current development branch.
 There is no security response SLA. Do not expose the loopback API publicly.
 
 ## Trust boundaries and controls
