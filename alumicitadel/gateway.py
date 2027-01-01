@@ -51,7 +51,8 @@ class TaskGateway:
         principal = self._authenticate(token)
         self._require(principal, "task.read")
         return {"id":principal.id,"kind":principal.kind,
-                "operations":self._policy.operations(principal) if self._policy is not None else []}
+                "operations":self._policy.operations(principal) if self._policy is not None else [],
+                "expires_in_ms":self._sessions.remaining_ms(token)}
 
     def organization_summary(self, token):
         principal = self._authenticate(token)
@@ -67,6 +68,14 @@ class TaskGateway:
         if principal.kind == "agent" and principal.id in self._manager.organization.agents:
             return self._manager.list_tasks(principal.id, limit)
         self._deny(principal.id, "task_read_denied")
+
+    def list_running(self,token,limit=100):
+        principal=self._authenticate(token)
+        self._require(principal,"task.recover")
+        self._require(principal,"task.read")
+        if principal.kind!="human" or principal.id not in self._approvers:
+            self._deny(principal.id,"recovery_denied")
+        return self._manager.list_running(limit)
 
     def _authorize_recovery(self, token, task_id):
         principal = self._authenticate(token)

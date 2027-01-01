@@ -46,6 +46,7 @@ def create_server(runtime, port=0):
                           lambda t,d: asdict(runtime.gateway.transition(t,d["task_id"],"reject"))),
         "/tasks/read": ({"task_id":_string},lambda t,d: asdict(runtime.gateway.get(t,**d))),
         "/tasks/list": ({},lambda t,d: runtime.gateway.list_tasks(t)),
+        "/tasks/running": ({},lambda t,d: runtime.gateway.list_running(t)),
         "/tasks/recover": ({"task_id":_string},lambda t,d: asdict(runtime.executor.recover(t,**d))),
         "/tasks/run": ({"task_id":_string},lambda t,d: {"result":runtime.executor.run(t,**d)}),
         "/mail/send": ({"recipient":_string,"body":_string},lambda t,d: {"id":runtime.mail.send(t,**d)}),
@@ -70,7 +71,12 @@ def create_server(runtime, port=0):
             self.send_header("Content-Type","application/json; charset=utf-8")
             self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("X-Frame-Options","DENY")
+            self.send_header("Cross-Origin-Resource-Policy","same-origin")
+            self.send_header("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'")
             self.send_header("Connection","close")
+            self.close_connection=True
             self.send_header("Content-Length",str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -100,6 +106,7 @@ def create_server(runtime, port=0):
             self.send_header("X-Content-Type-Options","nosniff")
             self.send_header("Referrer-Policy","no-referrer")
             self.send_header("X-Frame-Options","DENY")
+            self.send_header("Cross-Origin-Resource-Policy","same-origin")
             self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
             self.end_headers()
             self.wfile.write(raw)
@@ -130,7 +137,12 @@ def create_server(runtime, port=0):
                     if len(result)!=len(pairs):
                         raise ValueError("Duplicate key")
                     return result
-                data = json.loads(raw.decode("utf-8"),object_pairs_hook=unique)
+                def invalid_constant(_):
+                    raise ValueError("Non-finite JSON number")
+                data = json.loads(raw.decode("utf-8"),object_pairs_hook=unique,parse_constant=invalid_constant)
+                # Reject escaped lone surrogates and overflowed floats before any
+                # authenticated mutation or database encoding occurs.
+                json.dumps(data,ensure_ascii=False,allow_nan=False).encode("utf-8")
                 schema, operation = route
                 if not isinstance(data,dict) or set(data)!=set(schema) or any(not check(data[k]) for k,check in schema.items()):
                     raise ValueError("Invalid fields")
@@ -145,4 +157,10 @@ def create_server(runtime, port=0):
                 return self._reply(500,{"error":"operation failed"})
             self._reply(200,{"data":result})
 
-    return HTTPServer(("127.0.0.1",port),Handler)
+    class PrivateHTTPServer(HTTPServer):
+        def handle_error(self,request,client_address):
+            # Raw socket/handler tracebacks can expose implementation details.
+            # The local operator may use the structured diagnostics instead.
+            pass
+
+    return PrivateHTTPServer(("127.0.0.1",port),Handler)

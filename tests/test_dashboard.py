@@ -48,12 +48,14 @@ class DashboardTests(unittest.TestCase):
             self.assertTrue(headers["Content-Type"].startswith(mime))
             self.assertIn("default-src 'none'",headers["Content-Security-Policy"])
             self.assertEqual(headers["X-Frame-Options"],"DENY")
+            self.assertEqual(headers["Cross-Origin-Resource-Policy"],"same-origin")
             self.assertNotIn(self.lead.encode(),body)
         self.assertEqual(self.request("/../../pyproject.toml")[0],404)
 
     def test_dashboard_contract_with_independent_credentials(self):
         status,session=self.post("/session",self.lead)
         self.assertEqual((status,session["data"]["id"]),(200,"lead"))
+        self.assertGreater(session["data"]["expires_in_ms"],0)
         self.assertEqual(self.post("/organization/list",self.lead)[0],200)
         self.assertEqual(self.post("/budget/status",self.lead)[0],403)
         status,task=self.post("/tasks/submit",self.lead,{"recipient":"worker","permission":"research","description":"<script>not executable</script>"})
@@ -119,3 +121,21 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.post("/monitor/status",self.reviewer)[0],200)
         self.assertEqual(len(self.post("/monitor/samples",self.reviewer)[1]["data"]),1)
         self.assertEqual(self.post("/tasks/delegate",self.lead,{"recipient":"worker","permission":"research","description":"synthetic","parent_id":"unknown"})[0],403)
+
+    def test_reviewer_recovery_endpoint_and_budget_counts(self):
+        code,body=self.post("/tasks/submit",self.lead,{"recipient":"worker","permission":"research","description":"synthetic"})
+        self.assertEqual(code,200)
+        task_id=body["data"]["id"]
+        self.assertEqual(self.post("/tasks/approve",self.reviewer,{"task_id":task_id})[0],200)
+        self.runtime.gateway._start_execution(self.worker,task_id)
+        self.runtime.budget.reserve("worker","mock",20,task_id=task_id)
+        self.assertEqual(self.post("/tasks/running",self.worker)[0],403)
+        self.assertEqual(self.post("/tasks/running",self.lead)[0],403)
+        code,body=self.post("/tasks/running",self.reviewer)
+        self.assertEqual(code,200)
+        self.assertEqual([row["id"] for row in body["data"]],[task_id])
+        self.assertEqual(self.post("/tasks/recover",self.reviewer,{"task_id":task_id})[0],200)
+        self.assertEqual(self.post("/tasks/running",self.reviewer)[1]["data"],[])
+        budget=self.post("/budget/status",self.reviewer)[1]["data"]
+        self.assertEqual(budget["remaining"],8172)
+        self.assertEqual(budget["recovery"]["interrupted_estimates"],1)

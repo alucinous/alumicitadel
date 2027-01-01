@@ -237,3 +237,26 @@ budget reservations without exporting task content. A reservation is not
 necessarily orphaned: do not release it automatically. Recover interrupted
 tasks only via the independent reviewer flow after confirming the execution
 is no longer live, then submit a separately approved new task if appropriate.
+
+
+### Pre-Beta recovery and session behavior
+
+Before starting this preview on an existing workspace, stop all hosts and
+create a backup with the previous version. The budget ledger adds nullable
+task linkage and a unique index; use only the new host with the migrated
+database. Restore the pre-migration snapshot and matching profile for rollback.
+
+Human reviewers with read and recovery grants can inspect a separate
+oldest-first list of up to 100 running tasks, even when they no longer appear
+in the recent task list. Confirm the execution is interrupted before selecting
+**Recover interrupted**. The lease blocks recovery of a live execution.
+Linked open reservations become interrupted estimates atomically with the
+failed task; the estimate remains charged. Legacy unlinked open reservations
+remain unchanged and are reported separately. No automatic retry or refund
+occurs.
+
+The dashboard clears task and configuration views when the session expires,
+when a request returns HTTP 403, or when navigating away. Reconnect using a
+valid host-issued token. Disconnecting the browser is not server-side
+revocation; the host controls session expiry and revocation. See the
+[internal review](prebeta-audit.md) for limitations.

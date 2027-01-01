@@ -70,3 +70,10 @@ class LocalAPITests(unittest.TestCase):
         self.assertEqual(self.request("/health",extra={"Host":"example.test"},method="GET")[0],403)
         self.assertEqual(self.request("/health",extra={"Origin":"https://example.test"},method="GET")[0],403)
         self.assertEqual(self.request("/tasks/read",self.lead,{},extra={"Content-Length":"66000"})[0],413)
+
+    def test_strict_json_nonfinite_and_invalid_unicode(self):
+        for raw in ('NaN','Infinity','-Infinity','1e999','"\\ud800"'):
+            with self.subTest(raw=raw):
+                body='{"recipient":"worker","permission":"research","description":'+raw+'}'
+                self.assertEqual(self.request("/tasks/submit",self.lead,body)[0],400)
+        self.assertEqual(self.runtime.gateway.list_tasks(self.lead),())

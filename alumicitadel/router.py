@@ -21,7 +21,7 @@ class ModelRouter:
         with self._lock:
             return max(0, self._remaining)
 
-    def generate(self, agent_id, prompt):
+    def generate(self, agent_id, prompt, *, task_id=None):
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 16384:
             raise ValueError("Invalid prompt")
         if agent_id not in self._assignments:
@@ -29,7 +29,7 @@ class ModelRouter:
         name = self._assignments[agent_id]
         reserve = len(prompt.encode("utf-8")) + 512
         if self._ledger is not None:
-            reservation = self._ledger.reserve(agent_id, name, reserve)
+            reservation = self._ledger.reserve(agent_id, name, reserve, task_id=task_id)
         else:
             with self._lock:
                 if reserve > self._remaining:

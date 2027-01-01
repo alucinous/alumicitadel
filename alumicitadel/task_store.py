@@ -34,6 +34,11 @@ class TaskStore:
                     raise RuntimeError("Task revision conflict")
             db.execute("INSERT INTO task_events(task_id, actor, action, created_utc) VALUES (?, ?, ?, ?)",
                        (event.task_id, event.actor, event.action, datetime.now(timezone.utc).isoformat()))
+            # Recovery and the linked conservative charge become durable together.
+            # Legacy unlinked reservations are deliberately left unchanged.
+            if event.action=="interrupted" and "task_id" in {row[1] for row in db.execute("PRAGMA table_info(model_usage)")}:
+                db.execute("UPDATE model_usage SET state='interrupted' WHERE task_id=? AND agent=? AND state='reserved' AND actual IS NULL",
+                           (task.id,task.recipient))
         return revision
 
     def load(self, task_id):
@@ -43,16 +48,20 @@ class TaskStore:
             raise KeyError(task_id)
         return Task(**json.loads(row[0])), row[1]
 
-    def list_tasks(self, actor, limit):
+    def list_tasks(self, actor, limit, *, running_only=False):
         # Return only small metadata; do not load result bodies into the response.
         query = """SELECT id, json_extract(body,'$.sender'), json_extract(body,'$.recipient'),
                           json_extract(body,'$.permission'), json_extract(body,'$.state'), json_extract(body,'$.parent_id')
                    FROM tasks"""
         params = ()
+        conditions=[]
         if actor is not None:
-            query += " WHERE json_extract(body,'$.sender')=? OR json_extract(body,'$.recipient')=?"
+            conditions.append("(json_extract(body,'$.sender')=? OR json_extract(body,'$.recipient')=?)")
             params = (actor, actor)
-        query += " ORDER BY rowid DESC LIMIT ?"
+        if running_only:
+            conditions.append("json_extract(body,'$.state')='running'")
+        if conditions:query += " WHERE "+" AND ".join(conditions)
+        query += " ORDER BY rowid "+("ASC" if running_only else "DESC")+" LIMIT ?"
         with closing(sqlite3.connect(self.path)) as db:
             rows = db.execute(query, (*params,limit)).fetchall()
         return tuple(dict(zip(("id","sender","recipient","permission","state","parent_id"),row)) for row in rows)

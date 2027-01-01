@@ -36,6 +36,13 @@ as a prerelease with the wheel, source distribution and checksum manifest.
 - [ ] Review registry account/authentication and publication readiness; no automatic PyPI publishing.
 - [ ] Obtain genuine user feedback where available; do not imply external adoption or program eligibility.
 
+## Pre-Beta internal review
+
+See [audit findings and remaining limits](prebeta-audit.md). Validate transactional
+linked-reservation recovery, legacy ledger migration, oldest-running queue,
+strict JSON, session expiry and revocation handling. The independent Windows
+operator and assistive-technology checks remain explicit release gates.
+
 ## Release hardening
 
 - Confirm cooperative CLI workspace lock blocks overlapping snapshot/host operations.

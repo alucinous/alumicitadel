@@ -1,4 +1,7 @@
 import json
+import sqlite3
+from contextlib import closing
+from alumicitadel.budget import BudgetLedger
 import subprocess
 import sys
 import tempfile
@@ -113,11 +116,20 @@ r.executor.run(r.provisioner.issue_agent('worker'),sys.argv[2])
         result=subprocess.run([sys.executable,"-c",script,str(self.db),task.id],capture_output=True,timeout=15)
         self.assertEqual(result.returncode,77,result.stderr.decode(errors="replace"))
         self.assertEqual(self.runtime.gateway.get(self.lead,task.id).state,"running")
+        self.assertEqual(self.runtime.budget.recovery_status(), {"open_reservations":1,"unlinked_open_reservations":0,"interrupted_estimates":0})
+        old=self.runtime.budget.reserve("worker","mock",10)
         before=self.runtime.budget.remaining
         self.assertLess(before,8192)
         updated=self.runtime.executor.recover(self.reviewer,task.id)
         self.assertEqual(updated.state,"failed")
         self.assertEqual(self.runtime.budget.remaining,before)
+        self.assertEqual(self.runtime.budget.recovery_status(), {"open_reservations":1,"unlinked_open_reservations":1,"interrupted_estimates":1})
+        with closing(sqlite3.connect(self.db)) as db, db:
+            row=db.execute("SELECT id,state,actual FROM model_usage WHERE task_id=?",(task.id,)).fetchone()
+        self.assertEqual(row[1:],("interrupted",None))
+        with self.assertRaises(RuntimeError):
+            self.runtime.budget.settle(row[0],0)
+        self.runtime.budget.settle(old,10)
         self.assertEqual(TaskStore(self.db).read_events(task.id)[-1],("reviewer","interrupted"))
         with self.assertRaises(PermissionError):
             self.runtime.executor.run(self.worker,task.id)
@@ -126,3 +138,35 @@ r.executor.run(r.provisioner.issue_agent('worker'),sys.argv[2])
         with self.assertRaises(ValueError):
             with ExecutionLeases(self.db).claim("../outside"):
                 self.fail("unexpected lease")
+
+    def test_oldest_running_queue_independent_of_recent_list(self):
+        task=self.approved()
+        self.runtime.gateway._start_execution(self.worker,task.id)
+        for i in range(101):
+            self.runtime.gateway.submit(self.lead,"worker","research",f"pending {i}")
+        self.assertNotIn(task.id,[row["id"] for row in self.runtime.gateway.list_tasks(self.reviewer)])
+        rows=self.runtime.gateway.list_running(self.reviewer,1)
+        self.assertEqual([row["id"] for row in rows],[task.id])
+        self.assertNotIn("description",rows[0])
+        for token in (self.lead,self.worker,self.reader):
+            with self.assertRaises(PermissionError):
+                self.runtime.gateway.list_running(token)
+        for limit in (0,101,True):
+            with self.assertRaises(ValueError):
+                self.runtime.gateway.list_running(self.reviewer,limit)
+
+    def test_legacy_usage_additive_migration(self):
+        legacy=Path(self.folder.name)/"legacy.sqlite3"
+        with closing(sqlite3.connect(legacy)) as db, db:
+            db.execute("CREATE TABLE model_usage(id INTEGER PRIMARY KEY, agent TEXT NOT NULL, model TEXT NOT NULL, reserved INTEGER NOT NULL, actual INTEGER, state TEXT NOT NULL)")
+            db.execute("INSERT INTO model_usage VALUES (1,'worker','mock',17,NULL,'reserved')")
+        ledger=BudgetLedger(legacy,100)
+        self.assertEqual(ledger.remaining,83)
+        self.assertEqual(ledger.recovery_status(),{"open_reservations":1,"unlinked_open_reservations":1,"interrupted_estimates":0})
+        with closing(sqlite3.connect(legacy)) as db, db:
+            self.assertEqual(db.execute("SELECT task_id,state FROM model_usage").fetchone(),(None,"reserved"))
+        task_id="a"*32
+        ledger.reserve("worker","mock",10,task_id=task_id)
+        with self.assertRaises(sqlite3.IntegrityError):
+            ledger.reserve("worker","mock",10,task_id=task_id)
+        self.assertEqual(ledger.remaining,73)
