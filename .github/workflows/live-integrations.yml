@@ -7,6 +7,12 @@ on:
       - "tools/live_ollama_smoke.py"
       - "tools/live_n8n_smoke.py"
       - "tools/live_research_smoke.py"
+      - "alumicitadel/host.py"
+      - "alumicitadel/runtime.py"
+      - "alumicitadel/local_api.py"
+      - "alumicitadel/budget.py"
+      - "alumicitadel/tasks.py"
+      - "alumicitadel/task_store.py"
 permissions:
   contents: read
 jobs:

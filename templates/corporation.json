@@ -5,23 +5,83 @@
       "role": "CEO",
       "manager": null,
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
       "id": "supervisor",
-      "role": "Manager",
+      "role": "Operations Manager",
       "manager": "leader",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
       "id": "specialist",
-      "role": "Analyst",
+      "role": "Business Analyst",
       "manager": "supervisor",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "engineering",
+      "role": "Engineering Manager",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "developer",
+      "role": "Developer",
+      "manager": "engineering",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "quality",
+      "role": "Quality Analyst",
+      "manager": "engineering",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "finance",
+      "role": "Finance Analyst",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     }
   ]

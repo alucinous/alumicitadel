@@ -46,7 +46,7 @@ class TaskStore:
     def list_tasks(self, actor, limit):
         # Return only small metadata; do not load result bodies into the response.
         query = """SELECT id, json_extract(body,'$.sender'), json_extract(body,'$.recipient'),
-                          json_extract(body,'$.permission'), json_extract(body,'$.state')
+                          json_extract(body,'$.permission'), json_extract(body,'$.state'), json_extract(body,'$.parent_id')
                    FROM tasks"""
         params = ()
         if actor is not None:
@@ -55,7 +55,7 @@ class TaskStore:
         query += " ORDER BY rowid DESC LIMIT ?"
         with closing(sqlite3.connect(self.path)) as db:
             rows = db.execute(query, (*params,limit)).fetchall()
-        return tuple(dict(zip(("id","sender","recipient","permission","state"),row)) for row in rows)
+        return tuple(dict(zip(("id","sender","recipient","permission","state","parent_id"),row)) for row in rows)
 
     def append_event(self, event):
         with closing(sqlite3.connect(self.path)) as db, db:

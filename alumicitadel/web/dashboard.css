@@ -17,3 +17,6 @@ main{overflow-wrap:anywhere}
   .editorgrid,.taskgrid,.bottomgrid,.formgrid,.eventlist{grid-template-columns:minmax(0,1fr)}
   .actions button{max-width:100%;white-space:normal}
 }
+
+#draftPanel>.inline{margin-bottom:16px}#presetSelect{flex:1;min-width:0}#mailList .orgrow{align-items:flex-start}#mailList .orgrow>div{flex:1}#sampleList{margin-bottom:18px}input,select,textarea{min-width:0;max-width:100%}
+@media(max-width:650px){#draftPanel>.inline{display:grid;grid-template-columns:minmax(0,1fr)}#mailList .orgrow{flex-wrap:wrap}}

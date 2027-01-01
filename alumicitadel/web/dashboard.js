@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let token = "", session = null, rows = [], agents = [], selected = null, busy = false;
-let draft=null, draftAgent=null, draftDirty=false;
+let draft=null, draftAgent=null, draftDirty=false, presets=[];
 function notice(text, error=false) { $("status").textContent=text; $("status").classList.toggle("error",error); }
 function element(tag,text,cls) {const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
 async function api(path,body={}) {
@@ -12,7 +12,8 @@ async function api(path,body={}) {
 }
 const allowed = op => session?.operations.includes(op);
 function reset() {
-  token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;
+  token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];
+  $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
   $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
   $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
   $("workspace").hidden=true;$("login").hidden=false;$("logout").hidden=true;
@@ -33,7 +34,7 @@ $("loginForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async(
   $("token").value="";$("login").hidden=true;$("workspace").hidden=false;$("logout").hidden=false;
   $("identity").textContent=session.id+" · "+session.kind;
   await refresh();
-  if(allowed("org.edit")){await loadDraft();$("draftPanel").hidden=false;$("editorNav").hidden=false;}
+  if(allowed("org.edit")){await loadDraft();await loadPresets();$("draftPanel").hidden=false;$("editorNav").hidden=false;}
   notice("Connected.");
 });});
 $("logout").addEventListener("click",reset);
@@ -64,6 +65,12 @@ function renderOrg(){
   $("submitPanel").hidden=!allowed("task.submit")||!children.length;
   $("recipient").replaceChildren();
   children.forEach(a=>{const option=element("option",a.role+" ("+a.id+")");option.value=a.id;$("recipient").append(option);});
+  const parent=$("parentTask"), old=parent.value;parent.replaceChildren();
+  const independent=element("option","Independent task");independent.value="";parent.append(independent);
+  for(const task of rows.filter(t=>t.recipient===session.id&&["approved","completed"].includes(t.state))){
+    const opt=element("option",t.permission+" · "+t.id.slice(0,8));opt.value=task.id;parent.append(opt);
+  }
+  if([...parent.options].some(o=>o.value===old))parent.value=old;
 }
 async function refresh(){
   rows=await api("/tasks/list");
@@ -72,8 +79,10 @@ async function refresh(){
   const usage=$("budgetContent");usage.replaceChildren();
   if(allowed("budget.read")){
     const b=await api("/budget/status");usage.append(element("div",String(b.remaining),"budget-number"),element("p","Estimated token budget remaining"));
+    for(const cap of b.agent_limits||[])usage.append(element("div",cap.agent+" · "+cap.remaining+" / "+cap.limit+" token allowance remaining","usage-row"));
     for(const r of b.usage)usage.append(element("div",r[0]+" · "+r[1]+" — "+r[2]+" requests, "+r[3]+" charged ("+r[4]+" reported)","usage-row"));
   }else usage.textContent="Reviewer access required.";
+  await refreshMail();
   await refreshMonitor();
   if(selected&&rows.some(t=>t.id===selected)){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
 }
@@ -81,6 +90,7 @@ async function showTask(id){
   const t=await api("/tasks/read",{task_id:id});selected=id;renderRows();
   const state=$("taskState");state.textContent=t.state;state.dataset.state=t.state;state.hidden=false;
   const detail=$("detail");detail.replaceChildren(element("p",t.id),element("div","Delegation","detail-label"),element("div",t.sender+" → "+t.recipient+" · "+t.permission,"detail-text"),element("div","Description","detail-label"),element("div",t.description,"detail-text"));
+  if(t.parent_id){detail.append(element("div","Linked parent","detail-label"),element("div",t.parent_id,"detail-text"));}
   if(t.result!==null&&t.result!==undefined)detail.append(element("div","Result","detail-label"),element("div",t.result,"detail-text"));
   const actions=$("actions");actions.replaceChildren();
   function action(label,route,grant,cls="",confirmText=""){
@@ -95,10 +105,53 @@ async function showTask(id){
   if(session.kind==="agent"&&t.recipient===session.id&&t.state==="approved")action("Execute","/tasks/run","task.execute");
 }
 $("submitForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
-  const t=await api("/tasks/submit",{recipient:$("recipient").value,permission:$("permission").value,description:$("description").value});
+  const body={recipient:$("recipient").value,permission:$("permission").value,description:$("description").value};
+  if($("parentTask").value)body.parent_id=$("parentTask").value;
+  const t=await api(body.parent_id?"/tasks/delegate":"/tasks/submit",body);
   $("description").value="";selected=t.id;await refresh();notice("Task submitted for independent approval.");
 });});
 
+async function refreshMail(){
+  const enabled=allowed("mail.read")||allowed("mail.send");
+  $("mailPanel").hidden=!enabled;$("mailNav").hidden=!enabled;
+  if(!enabled)return;
+  const list=$("mailList");list.replaceChildren();
+  if(allowed("mail.read")){
+    const deliveries=await api("/mail/peek");
+    if(!deliveries.length)list.append(element("p","No pending messages."));
+    for(const m of deliveries){
+      const item=element("div",undefined,"orgrow");const info=element("div","From "+m.sender);
+      info.append(element("p",m.body,"detail-text"));item.append(info);
+      if(allowed("mail.ack")){
+        const ack=element("button","Acknowledge","secondary");
+        ack.addEventListener("click",()=>exclusive(async()=>{await api("/mail/ack",{delivery_id:m.id});await refreshMail();notice("Message acknowledged.");}));
+        item.append(ack);
+      }
+      list.append(item);
+    }
+  }
+  const contacts=agents.filter(a=>a.manager===session.id||agents.some(x=>x.id===session.id&&x.manager===a.id));
+  const recipient=$("mailRecipient"), previous=recipient.value;recipient.replaceChildren();
+  for(const a of contacts){const opt=element("option",a.role+" ("+a.id+")");opt.value=a.id;recipient.append(opt);}
+  if(contacts.some(a=>a.id===previous))recipient.value=previous;
+  $("mailForm").hidden=!allowed("mail.send")||!contacts.length;
+}
+$("mailForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  await api("/mail/send",{recipient:$("mailRecipient").value,body:$("mailBody").value});
+  $("mailBody").value="";notice("Message sent.");
+});});
+
+async function loadPresets(){
+  presets=await api("/organization/presets");
+  const select=$("presetSelect");select.replaceChildren();
+  for(const p of presets){const opt=element("option",p.label+" · "+p.agent_count+" agents");opt.value=p.id;select.append(opt);}
+}
+$("presetLoad").addEventListener("click",()=>{
+  const p=presets.find(x=>x.id===$("presetSelect").value);
+  if(!draft||!p||!window.confirm("Replace the editable draft with this preset? The active organization will not change."))return;
+  draft.organization=JSON.parse(JSON.stringify(p.organization));draftDirty=true;selectDraft(null);
+  notice("Preset loaded into draft. Save to validate.");
+});
 async function loadDraft(){
   draft=await api("/organization/draft");draftDirty=false;draftAgent=null;renderDraft();selectDraft(null);
 }
@@ -158,10 +211,14 @@ async function refreshMonitor(){
   const metrics=$("resourceMetrics");metrics.replaceChildren();
   if(allowed("monitor.read")){
     const v=await api("/monitor/status");
-    const cards=[["Host peak memory",mib(v.host_process_peak_rss_bytes)],["Host CPU time",v.host_process_cpu_seconds_since_start+" s"],
+    const cards=[["Host current memory",mib(v.host_process_current_rss_bytes)],["Host peak memory",mib(v.host_process_peak_rss_bytes)],["Host CPU time",v.host_process_cpu_seconds_since_start+" s"],
       ["Database size",mib(v.database_bytes)],["Volume free",mib(v.volume_free_bytes)],
       ["Pending messages",String(v.mail_pending)],["Memory records",String(v.memory_records)]];
     for(const [label,value] of cards){const card=element("article");card.append(element("span",label),element("strong",value));metrics.append(card);}
+  }
+  const samples=$("sampleList");samples.replaceChildren();
+  if(allowed("monitor.read"))for(const s of (await api("/monitor/samples")).slice(0,5)){
+    const row=element("div",undefined,"eventrow");row.append(element("strong",mib(s.host_process_current_rss_bytes)),element("span",s.host_process_cpu_seconds_since_start+" s CPU"),element("small",s.created_utc));samples.append(row);
   }
   const list=$("eventList");list.replaceChildren();
   if(allowed("history.read")){

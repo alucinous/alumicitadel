@@ -14,6 +14,12 @@ Use an explicit release tag only after reviewing the selected commit. Do not mar
 
 The 0.1.0a1 candidate passed 111 offline tests across [Windows/Linux CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645984), [real Docker and Chrome smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726), and [wheel/source distribution build and install](https://github.com/alucinous/alumicitadel/actions/runs/53043645976). [Live service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) passed real Ollama CPU inference, HTTPS capture, and n8n 3.7.9 credential/workflow import and supervised execution on disposable Linux. An earlier n8n initialization failure was fixed by waiting for database readiness before importing credentials. This does not validate separate-network Windows deployments. These are evidence for the tested commit, not a published release.
 
+## New operator flows
+
+- Validate packaged setup and diagnostics, preset selection, direct mailbox and independently reviewed linked follow-ups.
+- Review per-agent budget and model configuration, bounded resource samples, backup/restore, and no-overwrite behavior.
+- Recheck the latest commit Actions before a release; previous candidate evidence is historical.
+
 ## Separate operator environment checks
 
 - Use `python -m alumicitadel.demo --ollama-check qwen2.5:3b` before trying local inference. Review the real output and token counts; do not download models or select remote providers automatically.

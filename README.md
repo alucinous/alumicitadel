@@ -23,6 +23,23 @@ python -m alumicitadel.demo --ollama qwen2.5:3b
 
 The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; offline regression tests use a synthetic loopback HTTP server; separate live-service CI verified real CPU inference.
 
+## Guided setup
+
+From the checkout or installed alpha wheel:
+
+```bash
+python -m alumicitadel templates
+python -m alumicitadel init citadel-workspace --template corporation
+python -m alumicitadel doctor --workspace citadel-workspace
+python -m alumicitadel serve citadel-workspace
+```
+
+Six packaged presets (company, sports club, research lab, game studio, monarchy
+and custom starter), safe setup, explicit local diagnostics, per-agent model
+overrides and budgets, plus operator backup/restore are documented in the
+[operator guide / guia do operador](docs/operator-guide.md).
+No service or network access occurs during default initialization.
+
 ## Local dashboard
 
 Start the sample host from a private interactive terminal, using a dedicated local database:
@@ -31,7 +48,7 @@ Start the sample host from a private interactive terminal, using a dedicated loc
 python -m alumicitadel.host --db citadel-demo.sqlite3
 ```
 
-Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, and operational history. Independent reviewers can add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. Use a new dedicated database to activate a configuration: `python -m alumicitadel.host --db custom.sqlite3 --organization organization-draft.json`. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
+Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, bounded resource samples and operational history. Agents can send/acknowledge direct messages and attach independently reviewed follow-ups to eligible parent tasks. Independent reviewers can load presets, add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. Use a new dedicated database to activate a configuration: `python -m alumicitadel.host --db custom.sqlite3 --organization organization-draft.json`. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
 Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726) passed; Windows Docker validation remains pending.
 
@@ -39,16 +56,17 @@ Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the 
 
 | Component | Current capability |
 |---|---|
-| Organization | Validated hierarchies, explicit direct delegation and immutable edits |
+| Organization | Six bundled presets, validated hierarchies, explicit direct delegation and revisioned drafts |
 | Tasks | Authenticated submission, independent approval, persisted results, scoped listing and supervised interrupted-task recovery |
 | Execution | Per-agent model routing; approved tasks only; text output, never automatic tool execution |
-| Budget | SQLite reservations and provider-reported usage when available; estimated otherwise |
+| Budget | SQLite global and optional per-agent reservations; provider-reported usage when available |
 | Messaging | Persistent mailbox with recipient-only peek and acknowledgement |
 | Memory | Human-approved private/shared records; agent-scoped reads and explicit policy |
 | Skills and evidence | Opt-in deterministic skills with explicit grants, literal matching against supplied sources and mandatory human review |
 | Process separation | Fixed mock subprocess; optional restricted Docker mock worker (actual Linux CI run passed) |
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
-| Dashboard | Scoped task operations, validated organization draft editor, resource metrics and operational history |
+| Dashboard | Scoped tasks and linked follow-ups, mailbox, preset draft editor, resource samples and operational history |
+| Operator tools | Setup, local diagnostics and explicit SQLite backup/restore to new files |
 | Research | Explicit host allowlist for supervised HTTPS source capture with fingerprints; disabled by default |
 | n8n | Three inactive manual workflow examples with separate credentials; real Linux import and supervised execution passed |
 | CI | Linux and Windows; Python 3.11 and 3.12 |

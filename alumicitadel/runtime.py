@@ -10,6 +10,7 @@ from .leases import ExecutionLeases
 from .memory import Memory
 from .monitor import ResourceMonitor
 from .policy import Policy
+from .presets import catalog
 from .provisioning import Provisioner
 from .router import ModelRouter
 from .skills import SkillRegistry
@@ -19,7 +20,7 @@ from .task_store import TaskStore
 class SecureRuntime:
     """Host-only object. Expose only authenticated operations to clients."""
     def __init__(self, organization, database, grants, human_ids, *,
-                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False):
+                 models=None, assignments=None, budget=8192, skills=None, draft_editor=False, agent_limits=None):
         if grants is None:
             raise ValueError("Explicit grants required")
         if (models is None) != (assignments is None):
@@ -28,6 +29,8 @@ class SecureRuntime:
             raise ValueError("Skills require managed execution and a trusted registry")
         if assignments is not None and any(agent not in organization.agents for agent in assignments):
             raise ValueError("Unknown agent assignment")
+        if agent_limits and (assignments is None or any(a not in assignments for a in agent_limits)):
+            raise ValueError("Agent budget requires an assigned model")
         humans = frozenset(human_ids)
         sessions = Sessions()
         policy = Policy(grants)
@@ -44,7 +47,7 @@ class SecureRuntime:
         self.executor = None
         self.budget = None
         if models is not None:
-            self.budget = BudgetLedger(database, budget)
+            self.budget = BudgetLedger(database, budget, agent_limits=agent_limits)
             router = ModelRouter(models, assignments, budget, ledger=self.budget)
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database))
 
@@ -53,7 +56,7 @@ class SecureRuntime:
         self.gateway._require(principal, "budget.read")
         if principal.kind != "human" or principal.id not in self.gateway._approvers or self.budget is None:
             self.gateway._deny(principal.id, "budget_read_denied")
-        return {"remaining":self.budget.remaining,"usage":self.budget.summary()}
+        return {"remaining":self.budget.remaining,"usage":self.budget.summary(),"agent_limits":self.budget.agent_status()}
 
     def _human_operation(self, token, operation):
         principal = self.gateway._authenticate(token)
@@ -61,6 +64,12 @@ class SecureRuntime:
         if principal.kind != "human" or principal.id not in self.gateway._approvers:
             self.gateway._deny(principal.id,"human_operation_denied")
         return principal
+
+    def organization_presets(self, token):
+        self._human_operation(token,"org.edit")
+        if self.drafts is None:
+            raise RuntimeError("Draft editor disabled")
+        return catalog()
 
     def read_draft(self, token):
         self._human_operation(token,"org.edit")
@@ -77,6 +86,10 @@ class SecureRuntime:
     def monitor_status(self, token):
         self._human_operation(token,"monitor.read")
         return self._monitor.snapshot()
+
+    def resource_history(self, token):
+        self._human_operation(token,"monitor.read")
+        return self._monitor.history()
 
     def operational_history(self, token):
         self._human_operation(token,"history.read")

@@ -2,7 +2,10 @@
 
 ## 0.1.0a1 — unreleased alpha candidate
 
-- Validated organizational templates, direct delegation, explicit policy grants and revisioned organization drafts.
+- Six packaged organization presets, explicit setup and local diagnostics, direct delegation, explicit policy grants and revisioned organization drafts.
+- Independently reviewed linked follow-up tasks and scoped mailbox controls in the dashboard.
+- Operator-only SQLite snapshots with integrity checks and no overwrite; restored tasks retain their state.
+- Optional per-agent token budgets and explicit per-agent local model selection; bounded host resource samples.
 - Authenticated tasks with independent human approval, durable results/event records, per-agent routing and SQLite token reservation/accounting.
 - Persistent messages with acknowledgement and scoped human-approved memory.
 - Trusted deterministic skills and literal evidence matching with source-text fingerprints.

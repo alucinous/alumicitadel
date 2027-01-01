@@ -5,7 +5,11 @@
       "role": "Producer",
       "manager": null,
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
@@ -13,7 +17,11 @@
       "role": "Creative Director",
       "manager": "leader",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
@@ -21,7 +29,59 @@
       "role": "Designer",
       "manager": "supervisor",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "artist",
+      "role": "Art Coordinator",
+      "manager": "supervisor",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "engineering",
+      "role": "Technical Lead",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "developer",
+      "role": "Developer",
+      "manager": "engineering",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "quality",
+      "role": "Quality Tester",
+      "manager": "engineering",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     }
   ]

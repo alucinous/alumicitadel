@@ -5,15 +5,23 @@
       "role": "Director",
       "manager": null,
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
       "id": "supervisor",
-      "role": "Lead Scientist",
+      "role": "Research Lead",
       "manager": "leader",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
@@ -21,7 +29,47 @@
       "role": "Researcher",
       "manager": "supervisor",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "methods",
+      "role": "Methods Analyst",
+      "manager": "supervisor",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "data",
+      "role": "Data Lead",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "curator",
+      "role": "Data Curator",
+      "manager": "data",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     }
   ]

@@ -1,0 +1,91 @@
+"""Local-first setup, diagnostics and operator backup commands."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import sys
+import urllib.request
+from .backup import inspect_database, snapshot_database
+from .config import export_organization, load_organization
+from .drafts import validate_host_organization
+from .models import OllamaModel, _NoRedirect
+from .presets import catalog, get_preset, preset_names
+from .host import main as host_main
+
+def initialize(path, preset):
+    path = Path(path)
+    org = get_preset(preset)
+    path.mkdir(mode=0o700, parents=False, exist_ok=False)
+    export_organization(org, path/"organization.json")
+    return {"workspace": str(path), "preset": preset, "agents": len(org.agents),
+            "database_created": False}
+
+def diagnose(path=None, model=None, *, n8n_check=False):
+    result = {"python_supported": sys.version_info >= (3,11),
+              "docker_cli_found": shutil.which("docker") is not None,
+              "ollama_cli_found": shutil.which("ollama") is not None,
+              "network_check": "not requested"}
+    if path is not None:
+        path = Path(path)
+        org = validate_host_organization(load_organization(path/"organization.json"))
+        result.update(organization_valid=True, agents=len(org.agents),
+                      disk_free_bytes=shutil.disk_usage(path).free,
+                      database=inspect_database(path/"citadel.sqlite3") if (path/"citadel.sqlite3").exists() else "not created")
+    if model is not None:
+        try:
+            result["network_check"] = "model installed" if OllamaModel(model,timeout=3).check_installed() else "model not installed"
+        except (OSError, ValueError, RuntimeError):
+            result["network_check"] = "local Ollama unavailable or invalid response"
+    if n8n_check:
+        try:
+            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),_NoRedirect())
+            with opener.open("http://127.0.0.1:5678/healthz/readiness",timeout=3) as response:
+                result["n8n_readiness"]="ready" if response.status==200 else "not ready"
+        except (OSError, ValueError):
+            result["n8n_readiness"]="local n8n unavailable or not ready"
+    return result
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    commands = p.add_subparsers(dest="command", required=True)
+    commands.add_parser("templates",help="List bundled generic organization presets")
+    init = commands.add_parser("init",help="Create a new local workspace without starting services")
+    init.add_argument("workspace",type=Path); init.add_argument("--template",choices=preset_names(),default="custom")
+    doctor = commands.add_parser("doctor",help="Read-only diagnostic; optional local Ollama inventory")
+    doctor.add_argument("--workspace",type=Path); doctor.add_argument("--ollama-model"); doctor.add_argument("--n8n-check",action="store_true")
+    serve = commands.add_parser("serve",help="Start the loopback dashboard in a private terminal")
+    serve.add_argument("workspace",type=Path); serve.add_argument("--port",type=int,default=8765)
+    serve.add_argument("--research-url",action="append",default=[])
+    serve.add_argument("--budget",type=int,default=8192)
+    serve.add_argument("--model-for",action="append",default=[],metavar="AGENT=MODEL")
+    serve.add_argument("--agent-budget",action="append",default=[],metavar="AGENT=LIMIT")
+    model = serve.add_mutually_exclusive_group()
+    model.add_argument("--ollama"); model.add_argument("--docker-image")
+    for name in ("backup","restore"):
+        cmd = commands.add_parser(name,help="Copy an existing managed database to a new file; stop the host first")
+        cmd.add_argument("source",type=Path); cmd.add_argument("destination",type=Path)
+    args = p.parse_args(argv)
+    try:
+        if args.command=="templates":
+            result = [{k:v for k,v in row.items() if k!="organization"} for row in catalog()]
+        elif args.command=="init":
+            result = initialize(args.workspace,args.template)
+        elif args.command=="doctor":
+            result = diagnose(args.workspace,args.ollama_model,n8n_check=args.n8n_check)
+        elif args.command=="serve":
+            opts=["--db",str(args.workspace/"citadel.sqlite3"),"--organization",str(args.workspace/"organization.json"),"--port",str(args.port),"--budget",str(args.budget)]
+            for key in ("ollama","docker_image"):
+                if getattr(args,key):opts.extend(["--"+key.replace("_","-"),getattr(args,key)])
+            for override in args.model_for:opts.extend(["--model-for",override])
+            for cap in args.agent_budget:opts.extend(["--agent-budget",cap])
+            for url in args.research_url:opts.extend(["--research-url",url])
+            return host_main(opts)
+        else:
+            result = snapshot_database(args.source,args.destination)
+        print(json.dumps(result,indent=2))
+    except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+        # No database contents, credentials or request bodies in diagnostic output.
+        p.exit(1,f"Operation failed: {type(exc).__name__}\n")
+
+if __name__=="__main__":main()

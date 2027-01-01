@@ -75,6 +75,9 @@ def main():
                     def button(label):
                         js("const b=[...document.querySelectorAll('button')].find(x=>x.textContent===arguments[0]);if(!b)throw new Error('Missing button');b.click()",label)
                     connect("lead")
+                    check("!document.querySelector('#mailPanel').hidden")
+                    js("document.querySelector('#mailBody').value='Synthetic status update';document.querySelector('#mailForm').requestSubmit()")
+                    check("document.querySelector('#status').textContent==='Message sent.'")
                     js("document.getElementById('description').value=arguments[0];document.getElementById('submitForm').requestSubmit()", "Review plan. <img src=x onerror=alert(1)>")
                     check("document.querySelector('#taskState').textContent==='pending'")
                     switch("reviewer")
@@ -83,6 +86,9 @@ def main():
                     button("Approve")
                     check("document.querySelector('#taskState').textContent==='approved'")
                     switch("worker")
+                    check("document.querySelector('#mailList').textContent.includes('Synthetic status update')")
+                    button("Acknowledge")
+                    check("document.querySelector('#mailList').textContent.includes('No pending messages.')")
                     js("document.querySelector('.taskrow').click()")
                     check("document.querySelector('#actions').textContent.includes('Execute')")
                     button("Execute")
@@ -95,6 +101,14 @@ def main():
                     check("localStorage.length===0 && sessionStorage.length===0")
                     check("document.querySelector('#eventList').textContent.includes('complete')")
                     check("!document.querySelector('#draftPanel').hidden")
+                    check("document.querySelector('#sampleList').textContent.includes('CPU')")
+                    check("document.querySelector('#presetSelect').options.length===6")
+                    # Confirm explicitly in the disposable browser; no real operator draft is modified.
+                    js("window.confirm=()=>true;document.querySelector('#presetSelect').value='corporation';document.querySelector('#presetLoad').click()")
+                    check("document.querySelector('#draftList').textContent.includes('CEO')")
+                    check("!document.querySelector('#orgList').textContent.includes('CEO')")
+                    button("Reload saved draft")
+                    check("document.querySelector('#draftRevision').textContent==='Revision 0'")
                     js("document.querySelector('#draftId').value='editor';document.querySelector('#draftRole').value='Editor';document.querySelector('#draftManager').value='lead';document.querySelector('#draftAgentForm').requestSubmit()")
                     check("document.querySelector('#draftRevision').textContent.includes('unsaved')")
                     button("Save validated draft")
@@ -114,7 +128,7 @@ def main():
                         offenders=js("return [...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,width:Math.round(e.getBoundingClientRect().width)}))")
                         print("Overflow diagnostics:",json.dumps(offenders))
                         raise
-                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing and monitor history passed.")
+                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing, preset loading, messages and monitor history passed.")
                 finally:
                     server.shutdown()
                     thread.join(5)

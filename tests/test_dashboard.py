@@ -91,3 +91,17 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.post(route,self.worker,taskid)[0],200)
         route,body=payload("list-tasks.json")
         self.assertEqual(self.post(route,self.lead,body)[1]["data"][0]["state"],"completed")
+
+    def test_presets_messages_and_samples_require_correct_roles(self):
+        self.assertEqual(self.post("/organization/presets",self.lead)[0],403)
+        status,presets=self.post("/organization/presets",self.reviewer)
+        self.assertEqual((status,len(presets["data"])),(200,6))
+        self.assertEqual(self.post("/mail/send",self.lead,{"recipient":"worker","body":"synthetic"} )[0],200)
+        self.assertEqual(self.post("/mail/peek",self.lead)[1]["data"],[])
+        msg=self.post("/mail/peek",self.worker)[1]["data"][0]
+        self.assertEqual(self.post("/mail/ack",self.lead,{"delivery_id":msg["id"]})[0],403)
+        self.assertEqual(self.post("/mail/ack",self.worker,{"delivery_id":msg["id"]})[0],200)
+        self.assertEqual(self.post("/monitor/samples",self.worker)[0],403)
+        self.assertEqual(self.post("/monitor/status",self.reviewer)[0],200)
+        self.assertEqual(len(self.post("/monitor/samples",self.reviewer)[1]["data"]),1)
+        self.assertEqual(self.post("/tasks/delegate",self.lead,{"recipient":"worker","permission":"research","description":"synthetic","parent_id":"unknown"})[0],403)

@@ -13,6 +13,9 @@ classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Pytho
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+alumicitadel = "alumicitadel.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/alucinous/alumicitadel"
 Repository = "https://github.com/alucinous/alumicitadel"

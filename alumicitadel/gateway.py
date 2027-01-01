@@ -28,13 +28,13 @@ class TaskGateway:
             except PermissionError:
                 self._deny(principal.id, 'policy_denied')
 
-    def submit(self, token, recipient, permission, description):
+    def submit(self, token, recipient, permission, description, *, parent_id=None):
         principal = self._authenticate(token)
         self._require(principal, "task.submit")
         if principal.kind != "agent":
             self._deny(principal.id, "submission_denied")
         try:
-            return self._manager.submit(principal.id, recipient, permission, description)
+            return self._manager.submit(principal.id, recipient, permission, description, parent_id=parent_id)
         except PermissionError:
             self._deny(principal.id, "submission_denied")
 

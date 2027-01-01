@@ -28,6 +28,9 @@ jobs:
           "$RUNNER_TEMP/citadel-preview/bin/python" -m pip install --no-deps dist/*.whl
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/citadel-preview/bin/python" -m alumicitadel.demo
+          "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" templates
+          "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" init "$RUNNER_TEMP/operator-workspace" --template sports_club
+          "$RUNNER_TEMP/citadel-preview/bin/alumicitadel" doctor --workspace "$RUNNER_TEMP/operator-workspace"
           "$RUNNER_TEMP/citadel-preview/bin/python" -c 'from importlib.resources import files; assert all(files("alumicitadel").joinpath("web", n).is_file() for n in ("index.html","dashboard.css","dashboard.js"))'
       - name: Record package hashes
         run: sha256sum dist/* > SHA256SUMS.txt

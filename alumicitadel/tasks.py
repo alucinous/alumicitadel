@@ -12,6 +12,7 @@ class Task:
     description: str
     state: str = "pending"
     result: str | None = None
+    parent_id: str | None = None
 
 @dataclass(frozen=True)
 class Event:
@@ -56,13 +57,22 @@ class TaskManager:
         with self._lock:
             return tuple(self._events)
 
-    def submit(self, sender, recipient, permission, description):
+    def submit(self, sender, recipient, permission, description, *, parent_id=None):
         with self._lock:
             if not self.organization.can_delegate(sender, recipient, permission):
                 raise PermissionError("Delegation denied")
             if not isinstance(description, str) or not description.strip() or len(description) > 16384:
                 raise ValueError("Description required")
-            task = Task(uuid4().hex, sender, recipient, permission, description)
+            if parent_id is not None:
+                if not isinstance(parent_id, str) or not parent_id or len(parent_id)>64:
+                    raise ValueError("Invalid parent task")
+                try:
+                    parent = self.get(parent_id)
+                except KeyError:
+                    raise PermissionError("Delegation denied") from None
+                if parent.recipient != sender or parent.state not in ("approved", "completed"):
+                    raise PermissionError("Delegation denied")
+            task = Task(uuid4().hex, sender, recipient, permission, description, parent_id=parent_id)
             self._save(task, Event(task.id, sender, "submitted"))
             return task
 
@@ -86,7 +96,7 @@ class TaskManager:
             if self._task_store is not None:
                 return self._task_store.list_tasks(actor, limit)
             return tuple({"id":t.id,"sender":t.sender,"recipient":t.recipient,
-                          "permission":t.permission,"state":t.state}
+                          "permission":t.permission,"state":t.state,"parent_id":t.parent_id}
                          for t in reversed(self._tasks.values())
                          if actor is None or actor in (t.sender,t.recipient))[:limit]
 

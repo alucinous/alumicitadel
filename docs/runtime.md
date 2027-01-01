@@ -131,3 +131,25 @@ The exact URL must be configured by the trusted host. The organization must perm
 ## Resource monitoring and operational history
 
 Reviewer-only `monitor.read` and `history.read` grants enable dashboard resource samples and the latest 100 task events plus 100 security events. Metrics include cumulative host-process CPU time since runtime start, peak host-process RSS where supported, database/sidecar bytes, free volume space, task states, pending mail and memory count. They do not measure child/container or Ollama CPU/RAM, GPU utilization or system-wide load. Existing task events retain an unknown timestamp; newly recorded events carry UTC timestamps. History omits task descriptions, results, credentials and source contents. It is ordinary local SQLite history, not immutable forensic logging.
+
+
+## Operator setup, follow-ups and snapshots
+
+See [operator guide](operator-guide.md). Packaged presets are generic, never
+automatically activated by the draft editor. Linked follow-up tasks use
+`/tasks/delegate` with the normal submission fields plus `parent_id`. The
+sender must be the recipient of an approved or completed parent task and
+still hold the direct delegation permission. Approval is independent; no
+parent data, visibility, automatic scheduling or execution is inherited.
+
+`/organization/presets` requires an independent human with `org.edit`.
+`/monitor/samples` requires an independent human with `monitor.read`. Host
+snapshots are bounded at 100, collected only on authorized refresh. No
+external-process, container, GPU, or remote monitoring is implied.
+
+The optional persistent per-agent estimate ceiling is checked within the same
+SQLite reservation transaction as the global ceiling. A cap does not guarantee
+a provider's reported count stays below it; overage blocks later reservations.
+Agent/session/model configuration remains trusted host-controlled. Backup and
+restore are explicit operator commands, not HTTP operations. Use a stopped
+host, a new destination, and the original organization and budget settings.

@@ -13,15 +13,28 @@ from .process_model import ProcessMockModel
 from .runtime import SecureRuntime
 from .local_api import create_server
 
-def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=()):
+def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=(), budget=8192, agent_limits=None, model_overrides=None):
     if model is not None and docker_image is not None:
         raise ValueError("Choose one backend")
-    backend=OllamaModel(model) if model else (DockerMockModel(docker_image) if docker_image else ProcessMockModel())
+    overrides=dict(model_overrides or {})
+    if overrides and not model:
+        raise ValueError("Agent model overrides require explicit Ollama backend")
+    if type(budget) is not int or not 1<=budget<=10**12:
+        raise ValueError("Invalid budget")
+    models={"local":OllamaModel(model) if model else (DockerMockModel(docker_image) if docker_image else ProcessMockModel())}
     fetcher=SourceFetcher(research_urls) if research_urls else None
     common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source"}
     org=organization if organization is not None else Organization([
         Agent("lead","Team lead",permissions=common), Agent("worker","Analyst","lead",common)])
     validate_host_organization(org)
+    executors={a.id for a in org.agents.values() if a.manager is not None}
+    if any(a not in executors or type(v) is not int or not 1<=v<=budget for a,v in (agent_limits or {}).items()):
+        raise ValueError("Invalid agent budget")
+    if any(a not in executors for a in overrides):
+        raise ValueError("Unknown agent model override")
+    for a, name in overrides.items():
+        adapter=OllamaModel(name)
+        models["ollama:"+name]=adapter
     bind_host_database(database,org,allow_legacy=organization is None)
     grants={}
     assignments={}
@@ -31,7 +44,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
             ops.add("task.submit")
         if a.manager is not None:
             ops.add("task.execute")
-            assignments[a.id]="local"
+            assignments[a.id]="ollama:"+overrides[a.id] if a.id in overrides else "local"
             ops.update(a.permissions & {"skill.word_count","skill.verify_evidence"})
             if fetcher is not None and "skill.fetch_source" in a.permissions:
                 ops.add("skill.fetch_source")
@@ -41,22 +54,43 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
             ops.add("memory.read")
         grants[a.id]=ops
     grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read"}
-    return SecureRuntime(org,database,grants,{"reviewer"},models={"local":backend},
-                         assignments=assignments,skills=builtin_skills(fetcher),draft_editor=True)
+    return SecureRuntime(org,database,grants,{"reviewer"},models=models,
+                         assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True)
 
-def main():
+def parse_agent_limits(values):
+    caps={}
+    for value in values:
+        agent, sep, amount=value.partition("=")
+        if not sep or not agent or agent in caps or not amount.isascii() or not amount.isdigit() or len(amount)>12:
+            raise ValueError("Use unique AGENT=LIMIT values")
+        caps[agent]=int(amount)
+    return caps
+
+def parse_model_overrides(values):
+    overrides={}
+    for value in values:
+        agent, sep, model=value.partition("=")
+        if not sep or not agent or agent in overrides or not model.strip() or len(model)>128:
+            raise ValueError("Use unique AGENT=MODEL values")
+        overrides[agent]=model
+    return overrides
+
+def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--db",type=Path,required=True,help="Dedicated local demo database")
     p.add_argument("--port",type=int,default=8765)
+    p.add_argument("--budget",type=int,default=8192)
+    p.add_argument("--model-for",action="append",default=[],metavar="AGENT=MODEL",help="Explicit installed Ollama override; requires --ollama")
+    p.add_argument("--agent-budget",action="append",default=[],metavar="AGENT=LIMIT")
     p.add_argument("--research-url",action="append",default=[],help="Explicit public HTTPS URL allowed for approved research (repeat up to 8)")
     p.add_argument("--organization",type=Path,help="Validated organization JSON; use a new dedicated database")
     group=p.add_mutually_exclusive_group()
     group.add_argument("--ollama",metavar="MODEL")
     group.add_argument("--docker-image",metavar="IMAGE_ID")
-    args=p.parse_args()
+    args=p.parse_args(argv)
     if not sys.stdout.isatty():
         p.error("Start in a private interactive terminal (session tokens are shown once)")
-    runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=load_organization(args.organization) if args.organization else None,research_urls=args.research_url)
+    runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=load_organization(args.organization) if args.organization else None,research_urls=args.research_url,budget=args.budget,agent_limits=parse_agent_limits(args.agent_budget),model_overrides=parse_model_overrides(args.model_for))
     with create_server(runtime,args.port) as server:
         print(f"Local dashboard: http://127.0.0.1:{server.server_port}/")
         print("Private, independent sessions (expire after 60 minutes; do not share or commit):")

@@ -5,7 +5,11 @@
       "role": "Monarch",
       "manager": null,
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
@@ -13,7 +17,11 @@
       "role": "Regent",
       "manager": "leader",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
@@ -21,7 +29,47 @@
       "role": "Researcher",
       "manager": "supervisor",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "advisor",
+      "role": "Advisor",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "steward",
+      "role": "Steward",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "records",
+      "role": "Archivist",
+      "manager": "steward",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     }
   ]

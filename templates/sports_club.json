@@ -5,15 +5,23 @@
       "role": "President",
       "manager": null,
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
       "id": "supervisor",
-      "role": "Coach",
+      "role": "Head Coach",
       "manager": "leader",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     },
     {
@@ -21,7 +29,47 @@
       "role": "Performance Analyst",
       "manager": "supervisor",
       "permissions": [
-        "research"
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "scouting",
+      "role": "Scout",
+      "manager": "supervisor",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "operations",
+      "role": "Club Operations Manager",
+      "manager": "leader",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
+      ]
+    },
+    {
+      "id": "communications",
+      "role": "Communications Coordinator",
+      "manager": "operations",
+      "permissions": [
+        "memory.read",
+        "message",
+        "research",
+        "skill.verify_evidence",
+        "skill.word_count"
       ]
     }
   ]
