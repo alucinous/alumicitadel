@@ -28,3 +28,16 @@ class AuthTests(unittest.TestCase):
             sessions.issue(Principal("x", "agent"), ttl=0)
         with self.assertRaises(PermissionError):
             sessions.authenticate("unknown")
+
+
+    def test_remaining_and_non_ascii_token(self):
+        sessions=Sessions()
+        with patch("alumicitadel.auth.time.monotonic",return_value=10):
+            token=sessions.issue(Principal("worker","agent"),ttl=2)
+        with patch("alumicitadel.auth.time.monotonic",return_value=10.5):
+            self.assertEqual(sessions.remaining_ms(token),1500)
+        with patch("alumicitadel.auth.time.monotonic",return_value=12):
+            with self.assertRaises(PermissionError):
+                sessions.remaining_ms(token)
+        with self.assertRaises(PermissionError):
+            sessions.authenticate("invalid\u2603")

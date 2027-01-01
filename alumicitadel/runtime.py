@@ -58,7 +58,7 @@ class SecureRuntime:
         self.gateway._require(principal, "budget.read")
         if principal.kind != "human" or principal.id not in self.gateway._approvers or self.budget is None:
             self.gateway._deny(principal.id, "budget_read_denied")
-        return {"remaining":self.budget.remaining,"usage":self.budget.summary(),"agent_limits":self.budget.agent_status()}
+        return {"remaining":self.budget.remaining,"usage":self.budget.summary(),"agent_limits":self.budget.agent_status(),"recovery":self.budget.recovery_status()}
 
     def _human_operation(self, token, operation):
         principal = self.gateway._authenticate(token)

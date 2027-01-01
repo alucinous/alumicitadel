@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0a2.dev2 — unreleased development preview
+
+- Associate new supervised token reservations with their task; mark interrupted reservations in the same transaction as recovery, preserving the estimate and never retrying automatically.
+- Expose the oldest running tasks to authorized human reviewers independently of the recent task list. Report open, unlinked and interrupted estimates in diagnostics.
+- Expire dashboard sessions conservatively, clear stale visible state on expiry or denied requests, and discard stale in-flight responses. Harden JSON input and response security headers.
+- Improve selected-task semantics, focus, focus visibility and small-screen controls. Add recovery, migration, session and HTTP regression checks.
+- Document the pre-Beta internal review and remaining operator validation. No new release tag or PyPI publication.
+
 ## 0.1.0a2.dev1 — unreleased development preview
 
 - Reviewer-only offline runtime profile validation and export bound to a saved organization; backend selection, per-agent local routing and token accounting allowances.

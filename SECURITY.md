@@ -28,6 +28,9 @@ There is no security response SLA. Do not expose the loopback API publicly.
   network/shared filesystems. Current CLI hosts and snapshot commands
   coordinate through an exclusive cooperative lease; this is not a defense
   against malicious same-user processes or older/non-cooperating hosts.
+  Back up before schema upgrades; never reuse older binaries on a migrated
+  workspace. Interrupted task estimates are retained; legacy unlinked
+  reservations are not refunded or automatically resolved.
 - Local Ollama inference is explicitly selected by the operator. Configure
   the Ollama server itself to disable cloud features if offline operation is
   required. Token estimates are not guaranteed hard provider quotas.

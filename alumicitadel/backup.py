@@ -26,10 +26,13 @@ def inspect_database(path):
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
         _validate(db)
+        linked="task_id" in {row[1] for row in db.execute("PRAGMA table_info(model_usage)")}
         return {"integrity": "ok", "bytes": path.stat().st_size,
                 "running_tasks": db.execute("SELECT COUNT(*) FROM tasks WHERE json_extract(body,'$.state')='running'").fetchone()[0],
                 "failed_tasks": db.execute("SELECT COUNT(*) FROM tasks WHERE json_extract(body,'$.state')='failed'").fetchone()[0],
                 "open_budget_reservations": db.execute("SELECT COUNT(*) FROM model_usage WHERE state='reserved'").fetchone()[0],
+                "unlinked_open_budget_reservations": db.execute("SELECT COUNT(*) FROM model_usage WHERE state='reserved'"+(" AND task_id IS NULL" if linked else "")).fetchone()[0],
+                "interrupted_budget_estimates": db.execute("SELECT COUNT(*) FROM model_usage WHERE state='interrupted'").fetchone()[0],
                 "profile_bound": db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='host_profile'").fetchone() is not None,
                 "recovery_policy": "reviewer only; no automatic retry or budget release"}
 

@@ -29,7 +29,7 @@
     <ol id="welcomeSteps" class="guide-steps"></ol>
   </section>
   <section id="tasks" tabindex="-1">
-    <div class="sectionhead"><div><h2>Task queue</h2><p>Up to 100 recent tasks visible to your session.</p></div><button id="refresh" class="secondary">Refresh</button></div>
+    <div class="sectionhead"><div><h2>Task queue</h2><p>Up to 100 recent tasks visible to your session. Counts below refer to this view.</p></div><button id="refresh" class="secondary">Refresh</button></div>
     <div class="metrics">
       <article><span>Pending review</span><strong id="metricPending">0</strong></article>
       <article><span>Approved / running</span><strong id="metricActive">0</strong></article>
@@ -38,8 +38,13 @@
     </div>
     <div class="taskgrid">
       <section class="panel queue"><div class="sectionhead"><h3>Tasks</h3><label class="filter">Filter <select id="filter"><option value="">All states</option><option>pending</option><option>approved</option><option>running</option><option>completed</option><option>failed</option><option>rejected</option></select></label></div><div id="tasklist" class="tasklist"></div></section>
-      <section class="panel details"><div class="sectionhead"><h3>Task detail</h3><span id="taskState" class="pill" hidden></span></div><div id="detail">Select a task to inspect its description and result.</div><div id="actions" class="actions"></div></section>
+      <section class="panel details"><div class="sectionhead"><h3 id="detailHeading" tabindex="-1">Task detail</h3><span id="taskState" class="pill" hidden></span></div><div id="detail">Select a task to inspect its description and result.</div><div id="actions" class="actions"></div></section>
     </div>
+    <section id="recoveryPanel" class="panel editorpanel" hidden aria-labelledby="recoveryHeading">
+      <h3 id="recoveryHeading" tabindex="-1">Running tasks · recovery review</h3>
+      <p>Oldest 100 running tasks, including those outside the recent queue. A running task is not necessarily interrupted. Inspect it before recovery. No automatic retry or budget refund.</p>
+      <div id="runningList" class="tasklist"></div>
+    </section>
     <section class="panel" id="submitPanel" tabindex="-1" hidden><h3>Delegate a task</h3><form id="submitForm"><div class="formgrid"><label>Recipient<select id="recipient" required></select></label><label>Permission<input id="permission" required value="research" maxlength="128"></label></div><label>Linked parent task (optional)<select id="parentTask"><option value="">Independent task</option></select></label><label>Description<textarea id="description" rows="3" maxlength="16384" required></textarea></label><button type="submit">Submit for approval</button></form></section>
   </section>
   <div class="bottomgrid">

@@ -102,6 +102,16 @@ class TaskManager:
                          for t in reversed(self._tasks.values())
                          if actor is None or actor in (t.sender,t.recipient))[:limit]
 
+    def list_running(self,limit=100):
+        if type(limit) is not int or not 1<=limit<=100:
+            raise ValueError("Invalid list limit")
+        with self._lock:
+            if self._task_store is not None:
+                return self._task_store.list_tasks(None,limit,running_only=True)
+            return tuple({"id":t.id,"sender":t.sender,"recipient":t.recipient,
+                          "permission":t.permission,"state":t.state,"parent_id":t.parent_id}
+                         for t in self._tasks.values() if t.state=="running")[:limit]
+
     def transition(self, task_id, actor, action, *, approved_by=None, result=None):
         with self._lock:
             if self._task_store is not None:

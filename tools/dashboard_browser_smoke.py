@@ -103,6 +103,7 @@ def main():
                     check("document.querySelector('#welcomeSteps').textContent.includes('Review pending tasks') && document.querySelector('#welcomeSteps').textContent.includes('Configure an organization') && !document.querySelector('#welcomeSteps').textContent.includes('Execute an approved task')")
                     js("document.querySelector('.taskrow').click()")
                     check("document.querySelector('#actions').textContent.includes('Approve')")
+                    check("document.activeElement.id==='detailHeading' && document.querySelector('.taskrow').getAttribute('aria-pressed')==='true'")
                     button("Approve")
                     check("document.querySelector('#taskState').textContent==='approved'")
                     switch("worker")
@@ -160,6 +161,27 @@ def main():
                         offenders=js("return [...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,width:Math.round(e.getBoundingClientRect().width)}))")
                         print("Overflow diagnostics:",json.dumps(offenders))
                         raise
+                    # An interrupted execution is created by the trusted synthetic fixture;
+                    # the reviewer discovers and recovers it using the actual browser.
+                    crashed=r.gateway.submit(sessions["lead"],"worker","research","Interrupted synthetic task")
+                    r.gateway.transition(sessions["reviewer"],crashed.id,"approve")
+                    r.gateway._start_execution(sessions["worker"],crashed.id)
+                    r.budget.reserve("worker","mock",25,task_id=crashed.id)
+                    button("Refresh")
+                    check("document.querySelector('#runningList button') !== null && !document.querySelector('#logout').disabled")
+                    js("document.querySelector('#runningList button').click()")
+                    check("document.querySelector('#taskState').textContent==='running'")
+                    button("Recover interrupted")
+                    check("document.querySelector('#taskState').textContent==='failed' && document.querySelector('#runningList').textContent.includes('No running tasks.')")
+                    check("document.querySelector('#budgetContent').textContent.includes('1 interrupted estimates retained')")
+                    # Expiration clears visible and client-side state without waiting for a request.
+                    sessions["short"]=r.provisioner.issue_agent("lead",ttl=4)
+                    switch("short")
+                    check("!document.querySelector('#login').hidden && document.querySelector('#identity').textContent==='Disconnected' && document.querySelector('#tasklist').children.length===0")
+                    connect("reviewer")
+                    r.gateway._sessions.revoke(sessions["reviewer"])
+                    button("Refresh")
+                    check("!document.querySelector('#login').hidden && document.querySelector('#orgList').children.length===0 && document.querySelector('#draftList').children.length===0 && localStorage.length===0 && sessionStorage.length===0")
                     print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing, profile export, keyboard skip link, preset loading, messages and monitor history passed.")
                 finally:
                     server.shutdown()
