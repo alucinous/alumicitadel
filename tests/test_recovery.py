@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from alumicitadel.budget import BudgetLedger
 import subprocess
 import sys
@@ -123,7 +124,7 @@ r.executor.run(r.provisioner.issue_agent('worker'),sys.argv[2])
         self.assertEqual(updated.state,"failed")
         self.assertEqual(self.runtime.budget.remaining,before)
         self.assertEqual(self.runtime.budget.recovery_status(), {"open_reservations":1,"unlinked_open_reservations":1,"interrupted_estimates":1})
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             row=db.execute("SELECT id,state,actual FROM model_usage WHERE task_id=?",(task.id,)).fetchone()
         self.assertEqual(row[1:],("interrupted",None))
         with self.assertRaises(RuntimeError):
@@ -156,13 +157,13 @@ r.executor.run(r.provisioner.issue_agent('worker'),sys.argv[2])
 
     def test_legacy_usage_additive_migration(self):
         legacy=Path(self.folder.name)/"legacy.sqlite3"
-        with sqlite3.connect(legacy) as db:
+        with closing(sqlite3.connect(legacy)) as db, db:
             db.execute("CREATE TABLE model_usage(id INTEGER PRIMARY KEY, agent TEXT NOT NULL, model TEXT NOT NULL, reserved INTEGER NOT NULL, actual INTEGER, state TEXT NOT NULL)")
             db.execute("INSERT INTO model_usage VALUES (1,'worker','mock',17,NULL,'reserved')")
         ledger=BudgetLedger(legacy,100)
         self.assertEqual(ledger.remaining,83)
         self.assertEqual(ledger.recovery_status(),{"open_reservations":1,"unlinked_open_reservations":1,"interrupted_estimates":0})
-        with sqlite3.connect(legacy) as db:
+        with closing(sqlite3.connect(legacy)) as db, db:
             self.assertEqual(db.execute("SELECT task_id,state FROM model_usage").fetchone(),(None,"reserved"))
         task_id="a"*32
         ledger.reserve("worker","mock",10,task_id=task_id)
