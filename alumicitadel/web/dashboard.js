@@ -4,6 +4,7 @@ let token = "", session = null, rows = [], agents = [], selected = null, busy = 
 let draft=null, draftAgent=null, draftDirty=false, presets=[];
 let selectedPlan=null,planOptions=null,stepCounter=0;
 let evidenceCurrent=null,evidenceNext=null;
+let learningCurrent=null,learningNext=null,journalNext=null;
 let epoch=0, sessionDeadline=0, expiryTimer=null, requests=new AbortController();
 function notice(text, error=false) { $("status").textContent=text; $("status").classList.toggle("error",error); }
 function element(tag,text,cls) {const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
@@ -30,6 +31,11 @@ function reset(message="",focus=true) {
   token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];busy=false;
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
   $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryModeLabel").hidden=true;$("memoryMode").disabled=true;$("memoryMatches").replaceChildren();
+  learningCurrent=null;learningNext=null;journalNext=null;
+  $("learningPanel").hidden=true;$("learningNav").hidden=true;$("learningProposals").replaceChildren();
+  $("learningProposeForm").reset();$("learningProposeForm").hidden=true;$("learningOlder").hidden=true;
+  $("learningJournalArea").hidden=true;$("learningJournal").replaceChildren();$("learningJournalOlder").hidden=true;
+  clearLearningDetail();
   evidenceCurrent=null;evidenceNext=null;
   $("evidencePanel").hidden=true;$("evidenceNav").hidden=true;$("evidenceList").replaceChildren();
   $("evidenceRegisterForm").reset();$("evidenceRegisterForm").hidden=true;$("evidenceOlder").hidden=true;
@@ -101,6 +107,8 @@ function renderGuide(){
     step("Configure an organization","Choose a preset or edit the draft, save and export. Activate only in a new workspace.","draftPanel");
   if(allowed("mail.read")||allowed("mail.send"))
     step("Read or send messages","Use your permitted direct reporting contacts. Acknowledge messages after reading.","mailPanel");
+  if(allowed("learning.read")&&!$("learningPanel").hidden)
+    step("Experience and decisions",session.kind==="human"?"Review proposals and explicitly publish only against retained evidence.":"Inspect published references or submit a proposal from your completed task.","learningPanel");
   if(session.kind==="human"&&allowed("evidence.read")&&!$("evidencePanel").hidden)
     step("Review evidence","Register a completed task, inspect its fingerprints and record a separate review decision.","evidencePanel");
   if(allowed("monitor.read")||allowed("history.read"))
@@ -175,6 +183,7 @@ async function refresh(){
   await refreshSkills();
   await refreshPlans();
   await refreshEvidence();
+  await refreshLearning();
   await refreshMonitor();
   const running=await refreshRunning();
   if(selected&&(rows.some(t=>t.id===selected)||running.some(t=>t.id===selected))){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
@@ -198,6 +207,116 @@ async function refreshSkills(){
     list.append(item);
   }
 }
+const learningLabels={pending:"Pending review",published:"Published reference",suspended:"Suspended — supporting evidence changed",rejected:"Rejected",needs_revision:"Needs revision",revoked:"Revoked"};
+const learningDecisionLabels={needs_revision:"Request revision",reject:"Reject",publish:"Publish as reference",revoke:"Revoke publication"};
+function clearLearningDetail(){
+  learningCurrent=null;$("learningDetail").textContent="Select a learning proposal.";
+  $("learningReviewForm").reset();$("learningReviewForm").hidden=true;$("learningDecision").replaceChildren();
+}
+async function refreshLearning(before=null){
+  const enabled=Boolean(session&&allowed("learning.read")&&allowed("task.read"));
+  $("learningPanel").hidden=!enabled;$("learningNav").hidden=!enabled;
+  $("learningProposeForm").hidden=!enabled||session.kind!=="agent"||!allowed("learning.propose");
+  $("learningJournalArea").hidden=!enabled||session.kind!=="agent";
+  const list=$("learningProposals");list.replaceChildren();learningNext=null;$("learningOlder").hidden=true;clearLearningDetail();
+  if(before===null||!enabled){$("learningJournal").replaceChildren();journalNext=null;$("learningJournalOlder").hidden=true;}
+  if(!enabled)return;
+  const generation=epoch;
+  try{
+    const page=await api("/learning/proposals",{limit:25,before});
+    learningNext=page.next_before;$("learningOlder").hidden=learningNext===null;
+    if(!page.proposals.length)list.append(element("p","No proposals on this page."));
+    for(const value of page.proposals){
+      const b=element("button",undefined,"taskrow");b.type="button";
+      const info=element("div",value.title);info.append(element("small",value.kind+" · "+value.scope+(value.author?" · "+value.author:"")));
+      b.append(info,element("small",learningLabels[value.state]||value.state));
+      b.addEventListener("click",()=>exclusive(()=>showLearning(value.proposal_id,true)));list.append(b);
+    }
+    if(before===null&&session.kind==="agent")await refreshJournal();
+  }catch(error){
+    if(generation!==epoch)throw error;
+    list.textContent="Learning proposals unavailable. Inspect local integrity before proceeding.";
+  }
+}
+async function refreshJournal(before=null){
+  const list=$("learningJournal");list.replaceChildren();journalNext=null;$("learningJournalOlder").hidden=true;
+  if(session?.kind!=="agent"||!allowed("learning.read"))return;
+  const generation=epoch;
+  try{
+    const page=await api("/learning/journal",{limit:25,before});
+    journalNext=page.next_before;$("learningJournalOlder").hidden=journalNext===null;
+    if(!page.entries.length)list.append(element("p","No currently published references on this page."));
+    for(const entry of page.entries){
+      const article=element("div",undefined,"usage-row");
+      article.append(element("strong",entry.title),element("p",entry.kind+" · "+entry.scope),scrollRegion(entry.content,"Lesson or decision"),
+        element("p","Reasoning"),scrollRegion(entry.rationale,"Reasoning"),element("p","Limitations"),scrollRegion(entry.limitations.join("\n"),"Limitations"));
+      list.append(article);
+    }
+  }catch(error){
+    if(generation!==epoch)throw error;
+    list.textContent="Journal unavailable. No unverified fallback displayed.";
+  }
+}
+function renderLearning(value,focus=false){
+  clearLearningDetail();learningCurrent=value;
+  const detail=$("learningDetail"),p=value.proposal;
+  detail.replaceChildren(element("strong",learningLabels[value.state]||value.state),
+    element("p","A published reference does not establish fact or change agent permissions."),
+    element("div",p.title,"detail-label"),scrollRegion(p.content,"Proposed content"),
+    element("div","Reasoning","detail-label"),scrollRegion(p.rationale,"Proposal rationale"),
+    element("div","Limitations","detail-label"),scrollRegion(p.limitations.join("\n"),"Proposal limitations"));
+  if(session.kind==="human"){
+    detail.append(element("div","Task linkage and review history","detail-label"),
+      scrollRegion(JSON.stringify({task:p.task,author:p.author,scope:p.scope,reviews:value.reviews},null,2),"Task linkage and review history"));
+    const candidate=value.candidate_evidence;
+    if(candidate){
+      detail.append(element("p","Supporting evidence: "+candidate.decision));
+      const b=element("button","Inspect supporting evidence","secondary");b.type="button";
+      b.addEventListener("click",()=>exclusive(async()=>{await showEvidence(candidate.record_id,true);$("evidencePanel").scrollIntoView();}));
+      detail.append(b);
+    }else detail.append(element("p","No matching evidence reference. Register and retain the linked task first."));
+    const canReview=allowed("learning.review")&&value.review_count<16;
+    $("learningReviewForm").hidden=!canReview;
+    if(canReview){
+      const choices=["needs_revision","reject"];
+      if(value.decision==="publish")choices.push("revoke");
+      if(value.review_count<15&&candidate?.decision==="retain_reference"&&allowed("learning.publish")&&
+         (p.scope==="personal"||allowed("learning.publish_shared")))choices.push("publish");
+      for(const decision of choices){const o=element("option",learningDecisionLabels[decision]);o.value=decision;$("learningDecision").append(o);}
+    }
+  }else detail.append(element("p","Linked task: "+value.task_id+" · "+p.scope));
+  if(focus)$("learningDetailHeading").focus();
+}
+async function showLearning(id,focus=false){
+  clearLearningDetail();const value=await api("/learning/read",{proposal_id:id});renderLearning(value,focus);
+}
+$("learningRefresh").addEventListener("click",()=>exclusive(()=>refreshLearning()));
+$("learningOlder").addEventListener("click",()=>exclusive(async()=>{if(learningNext!==null)await refreshLearning(learningNext);}));
+$("learningJournalOlder").addEventListener("click",()=>exclusive(async()=>{if(journalNext!==null)await refreshJournal(journalNext);}));
+$("learningProposeForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const body={task_id:$("learningTaskId").value.trim(),kind:$("learningKind").value,scope:$("learningScope").value,
+    title:$("learningEntryTitle").value,content:$("learningContent").value,rationale:$("learningRationale").value,
+    limitations:$("learningLimitations").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+  const bytes=s=>new TextEncoder().encode(s).length;
+  if(!body.title.trim()||!body.content.trim()||!body.rationale.trim()||bytes(body.title)>128||bytes(body.content)>2048||
+     bytes(body.rationale)>1024||body.limitations.length<1||body.limitations.length>8||body.limitations.some(x=>bytes(x)>256))
+    throw new Error("Use nonblank title, content, reasoning and 1–8 bounded limitations (UTF-8 byte limits).");
+  const value=await api("/learning/propose",body);$("learningProposeForm").reset();await refreshLearning();renderLearning(value,true);
+  notice("Learning proposal submitted for human review.");
+});});
+$("learningReviewForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  if(!learningCurrent)return;
+  const value=learningCurrent,decision=$("learningDecision").value,ev=value.candidate_evidence;
+  const note=$("learningReviewNote").value;
+  if(!note.trim()||new TextEncoder().encode(note).length>1024)throw new Error("Review note must be 1–1,024 UTF-8 bytes.");
+  if(decision==="publish"&&!window.confirm(value.proposal.scope==="shared"
+       ?"Publish this reference to all agents with learning-read permission? Confirm that you inspected the evidence and content for confidential information."
+       :"Publish this personal reference after inspecting the evidence? It does not verify claims."))return;
+  const body={proposal_id:value.proposal_id,expected_head:value.review_head,decision,note,
+    evidence_id:decision==="publish"?ev?.record_id:null,evidence_head:decision==="publish"?ev?.review_head:null};
+  clearLearningDetail();const updated=await api("/learning/review",body);await refreshLearning();renderLearning(updated,true);
+  notice("Learning review recorded. Ordinary memory unchanged.");
+});});
 function clearEvidenceDetail(){
   evidenceCurrent=null;$("evidenceDetail").textContent="Select an evidence record.";
   $("evidenceReviewForm").reset();$("evidenceReviewForm").hidden=true;$("evidenceExport").hidden=true;
@@ -316,6 +435,11 @@ async function showTask(id,focus=false){
   if(session.kind==="human"&&t.state==="pending"){action("Approve","/tasks/approve","task.approve");action("Reject","/tasks/reject","task.reject","danger");}
   if(session.kind==="human"&&t.state==="running")action("Recover interrupted","/tasks/recover","task.recover","danger","Mark an interrupted task failed? A live execution cannot be recovered.");
   if(session.kind==="agent"&&t.recipient===session.id&&t.state==="approved")action("Execute","/tasks/run","task.execute");
+  if(t.state==="completed"&&session.kind==="agent"&&allowed("learning.propose")&&allowed("learning.read")){
+    const b=element("button","Use task for learning","secondary");b.type="button";
+    b.addEventListener("click",()=>{if(!expiryCheck())return;$("learningTaskId").value=t.id;$("learningPanel").scrollIntoView();$("learningTaskId").focus();});
+    actions.append(b);
+  }
   if(t.state==="completed"&&session.kind==="human"&&allowed("evidence.register")&&allowed("evidence.read")){
     const b=element("button","Use task in evidence ledger","secondary");b.type="button";
     b.addEventListener("click",()=>{if(!expiryCheck())return;$("evidenceTaskId").value=t.id;$("evidencePanel").scrollIntoView();$("evidenceTaskId").focus();});

@@ -13,6 +13,8 @@ on:
       - "alumicitadel/host.py"
       - "alumicitadel/evidence_ledger.py"
       - "tests/test_evidence_ledger.py"
+      - "alumicitadel/learning.py"
+      - "tests/test_learning.py"
       - "tools/dashboard_browser_smoke.py"
       - "tools/dashboard_accessibility.py"
       - "pyproject.toml"

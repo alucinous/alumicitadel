@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev4 — unreleased development preview
+
+- Add opt-in structured experience and decision proposals from independently approved, completed tasks, with bounded content and limitations, immutable scope, and append-only human review.
+- Publish personal or explicitly authorized shared references only against a matching retained evidence revision; suspend references when that revision changes. No automatic memory writes, inference, context injection, or fact-verification claim.
+- Add scoped local API and dashboard controls, persistence, concurrency, integrity and access-control coverage. Preserve existing presets, profiles and published Beta 2.
+
 ## 0.1.0b3.dev3 — unreleased development preview
 
 - Add a reviewer-only persistent evidence ledger with immutable task/source metadata, task and lifecycle digests, and append-only review revisions anchored to a checked prior head. Registration is explicit and idempotent; data remains local.

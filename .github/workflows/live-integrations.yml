@@ -12,6 +12,8 @@ on:
       - "alumicitadel/host.py"
       - "alumicitadel/evidence_ledger.py"
       - "tests/test_evidence_ledger.py"
+      - "alumicitadel/learning.py"
+      - "tests/test_learning.py"
       - "alumicitadel/runtime.py"
       - "alumicitadel/models.py"
       - "tests/test_ollama_transport.py"

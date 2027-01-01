@@ -26,6 +26,13 @@ def create_server(runtime, port=0):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     operations = {
+        "/learning/propose": ({"task_id":_string,"kind":_string,"scope":_string,"title":_string,"content":_string,
+                                 "rationale":_string,"limitations":lambda x:isinstance(x,list)},lambda t,d: runtime.learning.propose(t,**d)),
+        "/learning/proposals": ({"limit":_integer,"before":lambda x:x is None or _integer(x)},lambda t,d: runtime.learning.proposals(t,**d)),
+        "/learning/read": ({"proposal_id":_string},lambda t,d: runtime.learning.read(t,**d)),
+        "/learning/journal": ({"limit":_integer,"before":lambda x:x is None or _integer(x)},lambda t,d: runtime.learning.journal(t,**d)),
+        "/learning/review": ({"proposal_id":_string,"expected_head":_string,"decision":_string,"note":_string,
+                               "evidence_id":_owner,"evidence_head":_owner},lambda t,d: runtime.learning.review(t,**d)),
         "/evidence/list": ({"limit":_integer,"before":lambda x:x is None or _integer(x)},lambda t,d: runtime.evidence_ledger.list(t,**d)),
         "/evidence/register": ({"task_id":_string},lambda t,d: runtime.evidence_ledger.register(t,**d)),
         "/evidence/read": ({"record_id":_string},lambda t,d: runtime.evidence_ledger.read(t,**d)),
