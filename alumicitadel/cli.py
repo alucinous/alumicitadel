@@ -13,6 +13,8 @@ from .models import OllamaModel, _NoRedirect
 from .presets import catalog, get_preset, preset_names
 from .host import main as host_main
 from .validation import validate_operator
+from .profile import load_profile
+from .container_model import inspect_local_docker
 
 def initialize(path, preset=None, *, organization=None):
     path = Path(path)
@@ -24,7 +26,7 @@ def initialize(path, preset=None, *, organization=None):
     return {"workspace": str(path), "preset": None if organization is not None else (preset or "custom"), "agents": len(org.agents),
             "database_created": False}
 
-def diagnose(path=None, model=None, *, n8n_check=False):
+def diagnose(path=None, model=None, *, n8n_check=False, docker_check=False, docker_image=None):
     result = {"python_supported": sys.version_info >= (3,11),
               "docker_cli_found": shutil.which("docker") is not None,
               "ollama_cli_found": shutil.which("ollama") is not None,
@@ -47,6 +49,8 @@ def diagnose(path=None, model=None, *, n8n_check=False):
                 result["n8n_readiness"]="ready" if response.status==200 else "not ready"
         except (OSError, ValueError):
             result["n8n_readiness"]="local n8n unavailable or not ready"
+    if docker_check or docker_image is not None:
+        result["docker"]=inspect_local_docker(docker_image)
     return result
 
 def main(argv=None):
@@ -60,12 +64,17 @@ def main(argv=None):
     init_source.add_argument("--organization",type=Path,help="Import validated draft JSON into a new workspace; no database is copied")
     doctor = commands.add_parser("doctor",help="Read-only diagnostic; optional local Ollama inventory")
     doctor.add_argument("--workspace",type=Path); doctor.add_argument("--ollama-model"); doctor.add_argument("--n8n-check",action="store_true")
+    doctor.add_argument("--docker-check",action="store_true");doctor.add_argument("--docker-image")
     validate = commands.add_parser("validate",help="Synthetic local smoke checks; external service checks strictly opt-in")
     validate.add_argument("--ollama-model"); validate.add_argument("--run-ollama",action="store_true"); validate.add_argument("--n8n-check",action="store_true")
+    validate.add_argument("--docker-check",action="store_true");validate.add_argument("--docker-image");validate.add_argument("--run-docker",action="store_true")
     serve = commands.add_parser("serve",help="Start the loopback dashboard in a private terminal")
     serve.add_argument("workspace",type=Path); serve.add_argument("--port",type=int,default=8765)
     serve.add_argument("--research-url",action="append",default=[])
-    serve.add_argument("--budget",type=int,default=8192)
+    serve.add_argument("--budget",type=int)
+    serve.add_argument("--profile",type=Path,help="Validated profile for matching workspace organization")
+    profile_check=commands.add_parser("profile-check",help="Validate a profile against a workspace without starting services")
+    profile_check.add_argument("workspace",type=Path);profile_check.add_argument("profile",type=Path)
     serve.add_argument("--model-for",action="append",default=[],metavar="AGENT=MODEL")
     serve.add_argument("--agent-budget",action="append",default=[],metavar="AGENT=LIMIT")
     model = serve.add_mutually_exclusive_group()
@@ -81,11 +90,16 @@ def main(argv=None):
         elif args.command=="init":
             result = initialize(args.workspace,args.template,organization=args.organization)
         elif args.command=="doctor":
-            result = diagnose(args.workspace,args.ollama_model,n8n_check=args.n8n_check)
+            result = diagnose(args.workspace,args.ollama_model,n8n_check=args.n8n_check,docker_check=args.docker_check,docker_image=args.docker_image)
         elif args.command=="validate":
-            result=validate_operator(model=args.ollama_model,run_ollama=args.run_ollama,n8n_check=args.n8n_check)
+            result=validate_operator(model=args.ollama_model,run_ollama=args.run_ollama,n8n_check=args.n8n_check,docker_check=args.docker_check,docker_image=args.docker_image,run_docker=args.run_docker)
+        elif args.command=="profile-check":
+            profile=load_profile(args.profile,load_organization(args.workspace/"organization.json"))
+            result={"valid":True,"backend":profile["backend"],"budget":profile["budget"],"services_started":False}
         elif args.command=="serve":
-            opts=["--db",str(args.workspace/"citadel.sqlite3"),"--organization",str(args.workspace/"organization.json"),"--port",str(args.port),"--budget",str(args.budget)]
+            opts=["--db",str(args.workspace/"citadel.sqlite3"),"--organization",str(args.workspace/"organization.json"),"--port",str(args.port)]
+            if args.budget is not None:opts.extend(["--budget",str(args.budget)])
+            if args.profile:opts.extend(["--profile",str(args.profile)])
             for key in ("ollama","docker_image"):
                 if getattr(args,key):opts.extend(["--"+key.replace("_","-"),getattr(args,key)])
             for override in args.model_for:opts.extend(["--model-for",override])

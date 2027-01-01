@@ -24,7 +24,7 @@ function reset() {
   $("identity").textContent="Disconnected";$("token").value="";$("description").value="";
   $("permission").value="research";$("filter").value="";
   for(const id of ["tasklist","detail","actions","orgList","budgetContent","recipient"])$(id).replaceChildren();
-  $("taskState").hidden=true;$("taskState").textContent="";notice("");$("token").focus();
+  $("taskState").hidden=true;$("taskState").textContent="";$("profileForm").reset();$("profileForm").hidden=true;$("profileRows").replaceChildren();notice("");$("token").focus();
 }
 async function exclusive(fn) {
   if(busy)return;busy=true;
@@ -126,6 +126,8 @@ async function showTask(id){
   const state=$("taskState");state.textContent=t.state;state.dataset.state=t.state;state.hidden=false;
   const detail=$("detail");detail.replaceChildren(element("p",t.id),element("div","Delegation","detail-label"),element("div",t.sender+" → "+t.recipient+" · "+t.permission,"detail-text"),element("div","Description","detail-label"),element("div",t.description,"detail-text"));
   if(t.parent_id){detail.append(element("div","Linked parent","detail-label"),element("div",t.parent_id,"detail-text"));}
+  if(t.state==="failed")detail.append(element("p","Execution failed or was recovered. Inspect operational history; submit a new task only after the cause is resolved and obtain independent approval again."));
+  if(t.state==="running"&&session.kind==="human")detail.append(element("p","Recovery is for interrupted tasks only; it cannot release budget reservations or retry automatically."));
   if(t.result!==null&&t.result!==undefined)detail.append(element("div","Result","detail-label"),element("div",t.result,"detail-text"));
   const actions=$("actions");actions.replaceChildren();
   function action(label,route,grant,cls="",confirmText=""){
@@ -184,11 +186,11 @@ async function loadPresets(){
 $("presetLoad").addEventListener("click",()=>{
   const p=presets.find(x=>x.id===$("presetSelect").value);
   if(!draft||!p||!window.confirm("Replace the editable draft with this preset? The active organization will not change."))return;
-  draft.organization=JSON.parse(JSON.stringify(p.organization));draftDirty=true;selectDraft(null);
+  draft.organization=JSON.parse(JSON.stringify(p.organization));draftDirty=true;selectDraft(null);resetProfile();
   notice("Preset loaded into draft. Save to validate.");
 });
 async function loadDraft(){
-  draft=await api("/organization/draft");draftDirty=false;draftAgent=null;renderDraft();selectDraft(null);
+  draft=await api("/organization/draft");draftDirty=false;draftAgent=null;renderDraft();selectDraft(null);resetProfile();
 }
 function renderDraft(){
   const list=$("draftList");list.replaceChildren();
@@ -219,17 +221,17 @@ $("draftAgentForm").addEventListener("submit",e=>{
   if(!id||!role||id==="reviewer"||(!draftAgent&&draft.organization.agents.some(a=>a.id===id))){notice("Invalid or duplicate agent ID.",true);return;}
   const next={id,role,manager:$("draftManager").value||null,permissions:[...new Set($("draftPermissions").value.split(",").map(x=>x.trim()).filter(Boolean))]};
   if(draftAgent)draft.organization.agents=draft.organization.agents.map(a=>a.id===draftAgent?next:a);else draft.organization.agents.push(next);
-  draftDirty=true;selectDraft(id);notice("Local draft changed. Save to validate the hierarchy.");
+  draftDirty=true;selectDraft(id);resetProfile();notice("Local draft changed. Save to validate the hierarchy.");
 });
 $("draftRemove").addEventListener("click",()=>{
   const a=draft?.organization.agents.find(x=>x.id===draftAgent);
   if(!a||a.manager===null||draft.organization.agents.some(x=>x.manager===a.id)){notice("A root or manager with direct reports cannot be removed.",true);return;}
-  draft.organization.agents=draft.organization.agents.filter(x=>x.id!==a.id);draftDirty=true;selectDraft(null);
+  draft.organization.agents=draft.organization.agents.filter(x=>x.id!==a.id);draftDirty=true;selectDraft(null);resetProfile();
 });
 $("draftSave").addEventListener("click",()=>exclusive(async()=>{
   if(!draft)return;
   draft=await api("/organization/draft/save",{revision:draft.revision,organization:draft.organization});draftDirty=false;
-  renderDraft();notice("Validated draft saved. Active organization unchanged.");
+  renderDraft();resetProfile();notice("Validated draft saved. Active organization unchanged.");
 }));
 $("draftReload").addEventListener("click",()=>{if(draftDirty&&!window.confirm("Discard unsaved local draft changes?"))return;exclusive(loadDraft);});
 $("draftExport").addEventListener("click",()=>{
@@ -237,6 +239,49 @@ $("draftExport").addEventListener("click",()=>{
   const blob=new Blob([JSON.stringify(draft.organization,null,2)+"\n"],{type:"application/json"});
   const url=URL.createObjectURL(blob), a=document.createElement("a");a.href=url;a.download="organization-draft.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+
+function resetProfile(){
+  $("profileForm").reset();$("profileRows").replaceChildren();
+  $("profileForm").hidden=!draft||draftDirty;
+  $("profileHint").textContent=draftDirty?"Save the organization draft before editing its runtime profile.":"Configure this saved draft. The active host is unchanged; edits reset when the draft changes or reloads.";
+  if(!draft||draftDirty)return;
+  for(const a of draft.organization.agents.filter(a=>a.manager!==null)){
+    const row=element("div",undefined,"profile-row");row.dataset.agent=a.id;
+    const title=element("div",a.role+" ("+a.id+")","profile-agent");
+    const capLabel=element("label","Token allowance (optional)"),cap=element("input");
+    cap.type="number";cap.min="1";cap.max="1000000000000";cap.step="1";cap.className="profile-cap";capLabel.append(cap);
+    const modelLabel=element("label","Ollama override (optional)"),model=element("input");
+    model.maxLength=128;model.className="profile-override";modelLabel.className="profile-override-label";modelLabel.append(model);
+    row.append(title,capLabel,modelLabel);$("profileRows").append(row);
+  }
+  updateProfileBackend();
+}
+function updateProfileBackend(){
+  const backend=$("profileBackend").value, ollama=backend==="ollama", docker=backend==="docker-mock";
+  $("profileModelLabel").hidden=!ollama;$("profileModel").required=ollama;$("profileModel").disabled=!ollama;
+  $("profileImageLabel").hidden=!docker;$("profileImage").required=docker;$("profileImage").disabled=!docker;
+  for(const label of $("profileRows").querySelectorAll(".profile-override-label")){
+    label.hidden=!ollama;label.querySelector("input").disabled=!ollama;
+  }
+}
+$("profileBackend").addEventListener("change",updateProfileBackend);
+$("profileForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  if(!draft||draftDirty)throw new Error("Save the organization draft first.");
+  const backend=$("profileBackend").value, caps=[], overrides=[];
+  for(const row of $("profileRows").children){
+    const cap=row.querySelector(".profile-cap"), model=row.querySelector(".profile-override");
+    if(cap.value!=="")caps.push([row.dataset.agent,cap.valueAsNumber]);
+    if(backend==="ollama"&&model.value.trim())overrides.push([row.dataset.agent,model.value.trim()]);
+  }
+  const profile=await api("/organization/profile/preview",{revision:draft.revision,settings:{
+    backend,default_model:backend==="ollama"?$("profileModel").value.trim():null,
+    docker_image:backend==="docker-mock"?$("profileImage").value.trim():null,
+    budget:$("profileBudget").valueAsNumber,agent_limits:Object.fromEntries(caps),model_overrides:Object.fromEntries(overrides)
+  }});
+  const blob=new Blob([JSON.stringify(profile,null,2)+"\n"],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="runtime-profile.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  notice("Validated profile exported. Active host unchanged.");
+});});
 
 function mib(value){return value===null||value===undefined?"Unavailable":(value/1048576).toFixed(1)+" MiB";}
 async function refreshMonitor(){

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0a2.dev1 — unreleased development preview
+
+- Reviewer-only offline runtime profile validation and export bound to a saved organization; backend selection, per-agent local routing and token accounting allowances.
+- Explicit profile-check and profile-bound host startup, refusal of changed/missing profiles or activation over legacy workspaces; snapshots preserve binding.
+- Opt-in local Docker engine/image checks and independently requested fixed-worker smoke test.
+- Read-only recovery diagnostics and explicit reviewer recovery guidance, without releasing reservations or retrying tasks.
+- Browser keyboard and profile-export integration coverage.
+
 ## 0.1.0a2.dev0 — unreleased development preview
 
 - Offline checksum-verified wheel installer with a dedicated virtual environment, synthetic validation and new workspace.

@@ -13,8 +13,15 @@ from .process_model import ProcessMockModel
 from .runtime import SecureRuntime
 from .local_api import create_server
 from .leases import workspace_lease
+from .profile import load_profile, validate_profile, digest
 
-def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=(), budget=8192, agent_limits=None, model_overrides=None):
+def build_host(database, *, model=None, docker_image=None, organization=None, research_urls=(), budget=8192, agent_limits=None, model_overrides=None, profile=None):
+    if profile is not None:
+        if organization is None or model is not None or docker_image is not None or research_urls or budget!=8192 or agent_limits or model_overrides:
+            raise ValueError("Runtime profile requires explicit organization and no conflicting settings")
+        profile=validate_profile(profile,organization)
+        model=profile["default_model"];docker_image=profile["docker_image"]
+        budget=profile["budget"];agent_limits=profile["agent_limits"];model_overrides=profile["model_overrides"]
     if model is not None and docker_image is not None:
         raise ValueError("Choose one backend")
     overrides=dict(model_overrides or {})
@@ -36,7 +43,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
     for a, name in overrides.items():
         adapter=OllamaModel(name)
         models["ollama:"+name]=adapter
-    bind_host_database(database,org)
+    bind_host_database(database,org,profile_digest=digest(profile) if profile is not None else None)
     grants={}
     assignments={}
     for a in org.agents.values():
@@ -80,7 +87,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--db",type=Path,required=True,help="Dedicated local demo database")
     p.add_argument("--port",type=int,default=8765)
-    p.add_argument("--budget",type=int,default=8192)
+    p.add_argument("--budget",type=int)
     p.add_argument("--model-for",action="append",default=[],metavar="AGENT=MODEL",help="Explicit installed Ollama override; requires --ollama")
     p.add_argument("--agent-budget",action="append",default=[],metavar="AGENT=LIMIT")
     p.add_argument("--research-url",action="append",default=[],help="Explicit public HTTPS URL allowed for approved research (repeat up to 8)")
@@ -88,11 +95,16 @@ def main(argv=None):
     group=p.add_mutually_exclusive_group()
     group.add_argument("--ollama",metavar="MODEL")
     group.add_argument("--docker-image",metavar="IMAGE_ID")
+    p.add_argument("--profile",type=Path,help="Validated offline profile; requires matching organization and a new or previously bound database")
     args=p.parse_args(argv)
+    if args.profile and (not args.organization or args.budget is not None or args.ollama or args.docker_image or args.model_for or args.agent_budget or args.research_url):
+        p.error("--profile requires --organization and cannot be combined with backend, budget or research overrides")
     if not sys.stdout.isatty():
         p.error("Start in a private interactive terminal (session tokens are shown once)")
     with workspace_lease(args.db):
-        runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=load_organization(args.organization) if args.organization else None,research_urls=args.research_url,budget=args.budget,agent_limits=parse_agent_limits(args.agent_budget),model_overrides=parse_model_overrides(args.model_for))
+        organization=load_organization(args.organization) if args.organization else None
+        profile=load_profile(args.profile,organization) if args.profile else None
+        runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=organization,research_urls=args.research_url,budget=args.budget if args.budget is not None else 8192,agent_limits=parse_agent_limits(args.agent_budget),model_overrides=parse_model_overrides(args.model_for),profile=profile)
         with create_server(runtime,args.port) as server:
             print(f"Local dashboard: http://127.0.0.1:{server.server_port}/")
             print("Private, independent sessions (expire after 60 minutes; do not share or commit):")

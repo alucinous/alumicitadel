@@ -118,6 +118,39 @@ budget policies should use a new dedicated database; older databases can
 initialize the new agent-limit policy once. The CLI does not set monetary
 quotas or GPU limits.
 
+## Runtime profiles (development preview)
+
+In the reviewer-only organization editor, save the draft first. Select a
+backend, global allowance, optional per-executor budgets and, for Ollama,
+the installed default model and optional agent overrides. Docker fixed mock
+requires a trusted installed immutable image ID; it is not arbitrary-code execution.
+The server validates the saved draft revision, strict schema and organization
+fingerprint. Validation is offline; it does not query providers, start services,
+change the current model, or reserve any budget. Editing/reloading the draft
+resets the form. Export both JSON files, then run:
+
+```bash
+python -m alumicitadel init new-workspace --organization organization-draft.json
+python -m alumicitadel profile-check new-workspace runtime-profile.json
+python -m alumicitadel serve new-workspace --profile runtime-profile.json
+```
+
+Use the same profile for restarts and retain it alongside backups. The
+profile-bound database refuses a changed/omitted profile, and an existing
+unprofiled database refuses profile activation. This is a cooperative
+current-version guard, not cryptographic protection against local writers or
+older runtimes. Keep databases and configurations private. Profile mode does
+not accept competing CLI backend, budget, model or research options; explicitly
+configured research remains available through the separate manual CLI workflow.
+The profile does not guarantee installed models, usable images, hard token
+limits, or that Ollama itself is configured offline. Verify services first and
+configure Ollama with cloud functionality disabled before actual inference.
+
+Em português: salve o rascunho, configure modelo e limites, exporte ambos os
+JSONs e crie um espaço novo. Não altere um banco ativo; guarde o perfil original
+para reiniciar ou restaurar. Os limites representam contabilidade estimada,
+não uma garantia de limite rígido no provedor.
+
 ## Backup and restore
 
 Stop the host with Ctrl+C and ensure no other host process uses the source.
@@ -136,7 +169,7 @@ Use the original organization configuration in the restored workspace, not
 a changed preset. Restart with the original budget settings. Backup and restore
 both use the SQLite snapshot API, verify database integrity, report SHA-256,
 and refuse to overwrite any existing file. Replace YOUR_SAVED_SHA256 with the digest from the backup report; a mismatch leaves the destination untouched. New CLI hosts and snapshot commands also coordinate via a cooperative lock, but older or embedded runtimes must still be stopped manually. They do not copy authorization
-sessions or active OS execution leases. A restored running task stays running
+sessions or active OS execution leases. The profile binding is preserved in a snapshot; a restored profile-bound workspace requires its original JSON profile. A restored running task stays running
 until independently recovered as failed; it is never automatically retried.
 Do not run the original and a restored copy concurrently with real workloads.
 A snapshot is not an encrypted archive, automatic backup schedule, or proof
@@ -181,3 +214,26 @@ to run one real synthetic inference, add `--run-ollama` (the model must already
 be installed). No model download is performed. The JSON summary omits session
 tokens, task content, and raw errors. n8n readiness is **not** workflow execution;
 validate that independently in a disposable compatible instance.
+
+### Optional Docker diagnostics and recovery
+
+```bash
+python -m alumicitadel doctor --docker-check
+python -m alumicitadel doctor --docker-image sha256:YOUR_INSTALLED_IMAGE_ID
+python -m alumicitadel validate --docker-image sha256:YOUR_INSTALLED_IMAGE_ID --run-docker
+```
+
+Replace the placeholder with the exact locally installed 64-hex SHA-256
+image ID from a trusted Python image. The first command checks the explicitly
+local Linux-container engine; the second also inspects the specified image.
+Only the third runs the fixed synthetic worker after both checks pass.
+No image pull, remote context, container mount, or automatic retry. If Docker
+Desktop uses a different endpoint than the configured standard local named
+pipe, the diagnostic reports unavailable rather than trying other contexts.
+On macOS/rootless Linux the expected default socket may be absent.
+
+Workspace doctor output now counts failed/running tasks and outstanding
+budget reservations without exporting task content. A reservation is not
+necessarily orphaned: do not release it automatically. Recover interrupted
+tasks only via the independent reviewer flow after confirming the execution
+is no longer live, then submit a separately approved new task if appropriate.

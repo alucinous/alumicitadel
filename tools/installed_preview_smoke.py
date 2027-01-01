@@ -29,6 +29,15 @@ def main():
         doctor=json.loads(subprocess.run([python,"-I","-m","alumicitadel","doctor","--workspace",str(workspace)],
                           check=True,capture_output=True,text=True,timeout=30,cwd=root).stdout)
         assert doctor["organization_valid"] is True and doctor["database"]=="not created" and doctor["agents"]==6
+        profile=root/"runtime-profile.json"
+        # Construct the profile using the installed wheel, never the source checkout.
+        subprocess.run([python,"-I","-c",
+            "import json,sys; from pathlib import Path; from alumicitadel.config import load_organization; from alumicitadel.profile import make_profile; Path(sys.argv[2]).write_text(json.dumps(make_profile(load_organization(sys.argv[1]), {'backend':'mock','default_model':None,'docker_image':None,'budget':4096,'model_overrides':{},'agent_limits':{}})),encoding='utf-8')",
+            str(workspace/"organization.json"),str(profile)],check=True,capture_output=True,timeout=30,cwd=root)
+        checked=json.loads(subprocess.run([python,"-I","-m","alumicitadel","profile-check",str(workspace),str(profile)],
+                          check=True,capture_output=True,text=True,timeout=30,cwd=root).stdout)
+        assert checked=={"valid":True,"backend":"mock","budget":4096,"services_started":False}
+        assert not (workspace/"citadel.sqlite3").exists()
         before=(workspace/"organization.json").read_bytes()
         assert subprocess.run(cmd,capture_output=True,timeout=30).returncode!=0
         assert (workspace/"organization.json").read_bytes()==before
