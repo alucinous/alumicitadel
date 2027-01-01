@@ -47,3 +47,21 @@ responses, session secrets and filesystem paths. A nonzero exit status means
 at least one requested check failed or was skipped. A failed or mismatched
 model case does not change the independently measured governance outcomes.
 No result certifies production safety. Timings vary across machines.
+
+## Bilingual local-model audit
+
+```bash
+python -m alumicitadel audit-models --ollama-model qwen2.5:3b --ollama-model nemotron-3-nano:4b
+```
+
+Specify one or two distinct installed local tags. After the six governance
+checks, each selected model receives three English and three Portuguese
+synthetic checks through a disposable independently approved runtime.
+Requests ask for a 2,048-token context, a 512-token output cap, thinking
+disabled, and immediate unload after each case. These are requests to the
+trusted daemon, not proof of its enforcement. Timings include model loading
+and task execution. No fallback, pull, cloud use or custom prompt input is
+allowed. Model responses and thinking are not included in the report. Empty
+or explicitly truncated final responses are failures. Language-specific
+exact-match counts are not general intelligence or translation benchmarks.
+See [NVIDIA model audit](nvidia-model-audit.md).

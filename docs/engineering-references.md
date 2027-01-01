@@ -36,3 +36,10 @@ requires the other and neither sends diagnostic reports automatically.
 - Consider local resource pressure and context-length constraints separately
   from estimated token accounting.
 - Design production isolation and provenance before considering untrusted plugins.
+
+## NVIDIA catalog and tooling review
+
+See [NVIDIA model audit](nvidia-model-audit.md) for the dated review of model
+weights versus hosted trial rights, explicit local hardware planning, model
+evaluation, and separate non-production hosted trial limitations. NeMo
+Guardrails and Agent Toolkit are design references, not new dependencies.

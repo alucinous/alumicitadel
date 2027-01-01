@@ -3,6 +3,15 @@ from dataclasses import dataclass
 import json
 import urllib.request
 
+def _unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate model response field")
+    return result
+
+def _reject_constant(_):
+    raise ValueError("Non-finite model response number")
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise ValueError("Redirect denied")
@@ -19,13 +28,22 @@ class MockModel:
         return "Simulated response"
 
 class OllamaModel:
-    def __init__(self, model, timeout=30, *, port=11434):
+    def __init__(self, model, timeout=30, *, port=11434, context_window=None, think=None, unload_after=False):
         if not isinstance(model, str) or not model.strip() or len(model) > 128:
             raise ValueError("Invalid model")
         if type(timeout) is not int or not 1 <= timeout <= 120:
             raise ValueError("Invalid timeout")
         if type(port) is not int or not 1 <= port <= 65535:
             raise ValueError("Invalid local port")
+        if context_window is not None and (type(context_window) is not int or not 1024 <= context_window <= 8192):
+            raise ValueError("Invalid explicit context window")
+        if think is not None and type(think) is not bool:
+            raise ValueError("Invalid thinking option")
+        if type(unload_after) is not bool:
+            raise ValueError("Invalid unload option")
+        self.context_window = context_window
+        self.think = think
+        self.unload_after = unload_after
         self.model = model
         self.timeout = timeout
         self._base = f"http://127.0.0.1:{port}"
@@ -38,10 +56,15 @@ class OllamaModel:
             raw = response.read(1048577)
         if len(raw) > 1048576:
             raise ValueError("Response too large")
-        return json.loads(raw)
+        return json.loads(raw, object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
 
     def check_installed(self):
         """Read-only inventory check. Does not pull or run a model."""
+        # Cloud-tagged aliases are explicitly out of scope even if a legacy
+        # daemon inventory lacks remote metadata.
+        tag = self.model.rsplit(":",1)[1].lower() if ":" in self.model else ""
+        if tag == "cloud" or tag.endswith("-cloud"):
+            return False
         data = self._request("/api/tags")
         if not isinstance(data,dict) or not isinstance(data.get("models"),list):
             raise ValueError("Invalid model inventory")
@@ -49,8 +72,11 @@ class OllamaModel:
                    and self.model in (row.get("name"),row.get("model"))]
         # Recent inventories may advertise remote model stubs.
         # The daemon must still be trusted and configured for offline use.
-        return len(matches) == 1 and all(matches[0].get(key) in (None,"")
-                                         for key in ("remote_model","remote_host"))
+        if len(matches) != 1:
+            return False
+        row = matches[0]
+        return (all(row.get(key) in (None,"",self.model) for key in ("name","model"))
+                and all(row.get(key) in (None,"") for key in ("remote_model","remote_host")))
 
     def generate(self, prompt):
         return self.generate_with_usage(prompt).text
@@ -60,11 +86,21 @@ class OllamaModel:
             raise ValueError("Invalid prompt")
         if not self.check_installed():
             raise RuntimeError("Local model inventory did not confirm an unambiguous non-remote entry")
-        body = json.dumps({"model": self.model, "prompt": prompt, "stream": False,
-                           "options": {"num_predict": 512}}).encode()
-        data = self._request("/api/generate", body)
+        payload = {"model": self.model, "prompt": prompt, "stream": False,
+                   "options": {"num_predict": 512}}
+        if self.context_window is not None:
+            payload["options"]["num_ctx"] = self.context_window
+        if self.think is not None:
+            payload["think"] = self.think
+        if self.unload_after:
+            payload["keep_alive"] = 0
+        data = self._request("/api/generate", json.dumps(payload).encode())
         if not isinstance(data, dict) or data.get("done") is not True or not isinstance(data.get("response"), str):
             raise ValueError("Invalid model response")
+        # The separate thinking field is never a task result. Empty or
+        # explicitly truncated final answers must not become completed tasks.
+        if not data["response"].strip() or data.get("done_reason") == "length":
+            raise ValueError("Incomplete final model response")
         counts = (data.get("prompt_eval_count"), data.get("eval_count"))
         tokens = sum(counts) if all(type(x) is int and 0 <= x <= 10**8 for x in counts) else None
         return ModelResponse(data["response"], tokens)

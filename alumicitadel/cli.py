@@ -70,6 +70,10 @@ def main(argv=None):
     validate.add_argument("--docker-check",action="store_true");validate.add_argument("--docker-image");validate.add_argument("--run-docker",action="store_true")
     evaluation = commands.add_parser("evaluate",help="Run disposable synthetic governance scenarios; optional local model smoke checks")
     evaluation.add_argument("--ollama-model",help="Explicit installed local model for three fixed synthetic checks")
+    audit = commands.add_parser("audit-models",help="Compare one or two explicit installed Ollama models with bounded English and Portuguese synthetic checks")
+    audit.add_argument("--ollama-model",action="append",required=True,help="Repeat at most twice; no model downloads")
+    trial = commands.add_parser("nvidia-trial",help="One synthetic hosted NVIDIA Ultra trial request; never routes workspace tasks")
+    trial.add_argument("--confirm-trial",action="store_true",help="Confirm you checked trial eligibility, terms, potential costs and external processing")
     serve = commands.add_parser("serve",help="Start the loopback dashboard in a private terminal")
     serve.add_argument("workspace",type=Path); serve.add_argument("--port",type=int,default=8765)
     serve.add_argument("--research-url",action="append",default=[])
@@ -98,6 +102,12 @@ def main(argv=None):
         elif args.command=="evaluate":
             from .evaluation import evaluate
             result=evaluate(ollama_model=args.ollama_model)
+        elif args.command=="audit-models":
+            from .evaluation import audit_local_models
+            result=audit_local_models(args.ollama_model)
+        elif args.command=="nvidia-trial":
+            from .nvidia_trial import probe_ultra
+            result=probe_ultra(confirmed=args.confirm_trial)
         elif args.command=="profile-check":
             profile=load_profile(args.profile,load_organization(args.workspace/"organization.json"))
             result={"valid":True,"backend":profile["backend"],"budget":profile["budget"],"services_started":False}
@@ -114,7 +124,7 @@ def main(argv=None):
         else:
             result = snapshot_database(args.source,args.destination,expected_sha256=getattr(args,"sha256",None))
         print(json.dumps(result,indent=2))
-        if args.command in ("validate","evaluate") and not result["requested_checks_passed"]:
+        if args.command in ("validate","evaluate","audit-models","nvidia-trial") and not result["requested_checks_passed"]:
             p.exit(1)
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         # No database contents, credentials or request bodies in diagnostic output.

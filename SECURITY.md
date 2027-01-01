@@ -50,3 +50,18 @@ reproduction, expected vs observed behavior, and impact. Never post credentials,
 real task data or exploit details in public issues. Do not test against other
 people's systems without authorization. Ordinary bugs and documentation
 feedback can use public issues with redacted synthetic details.
+
+## Optional NVIDIA trial validation (development preview)
+
+The separate `nvidia-trial` operator command submits exactly one fixed synthetic
+chat request to the official NVIDIA hosted trial endpoint only after explicit
+confirmation and a credential in the current environment. It is not an agent
+backend, does not read any workspace, and does not execute or preserve the
+provider's text or reasoning. No redirects, proxies, automatic retries,
+arbitrary endpoints, or provider fallback are supported. It cannot confirm
+trial eligibility, a zero-cost account, or remaining credits; the operator must
+verify those in the NVIDIA console before confirmation. Never use any paid
+credential or subscription for a zero-spend experiment. Trial terms are limited
+to internal experimentation; do not submit confidential or personal data,
+publish provider-generated content or perform security testing of the service.
+See [NVIDIA model audit](docs/nvidia-model-audit.md).
