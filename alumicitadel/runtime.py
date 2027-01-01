@@ -11,6 +11,8 @@ from .memory import Memory
 from .monitor import ResourceMonitor
 from .policy import Policy
 from .presets import catalog
+from .config import parse_organization
+from .profile import make_profile
 from .provisioning import Provisioner
 from .router import ModelRouter
 from .skills import SkillRegistry
@@ -82,6 +84,15 @@ class SecureRuntime:
         if self.drafts is None:
             raise RuntimeError("Draft editor disabled")
         return self.drafts.save(revision,organization,principal.id)
+
+    def preview_profile(self, token, revision, settings):
+        self._human_operation(token,"org.edit")
+        if self.drafts is None:
+            raise RuntimeError("Draft editor disabled")
+        draft=self.drafts.read()
+        if type(revision) is not int or draft["revision"]!=revision:
+            raise RuntimeError("Draft revision conflict; reload before validating")
+        return make_profile(parse_organization(draft["organization"]), settings)
 
     def monitor_status(self, token):
         self._human_operation(token,"monitor.read")

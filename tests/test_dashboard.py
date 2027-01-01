@@ -92,6 +92,20 @@ class DashboardTests(unittest.TestCase):
         route,body=payload("list-tasks.json")
         self.assertEqual(self.post(route,self.lead,body)[1]["data"][0]["state"],"completed")
 
+    def test_profile_preview_http_authorization_and_revision(self):
+        settings={"backend":"mock","budget":4096,"default_model":None,"docker_image":None,
+                  "model_overrides":{},"agent_limits":{"worker":2000}}
+        request={"revision":0,"settings":settings}
+        self.assertEqual(self.post("/organization/profile/preview",self.lead,request)[0],403)
+        self.assertEqual(self.post("/organization/profile/preview",self.worker,request)[0],403)
+        code,body=self.post("/organization/profile/preview",self.reviewer,request)
+        self.assertEqual(code,200)
+        self.assertEqual(body["data"]["budget"],4096)
+        self.assertEqual(body["data"]["agent_limits"],{"worker":2000})
+        self.assertEqual(self.post("/budget/status",self.reviewer)[1]["data"]["remaining"],8192)
+        self.assertEqual(self.post("/organization/profile/preview",self.reviewer,{"revision":99,"settings":settings})[0],409)
+        self.assertEqual(self.post("/organization/profile/preview",self.reviewer,{"revision":0,"settings":{**settings,"budget":True}})[0],400)
+
     def test_presets_messages_and_samples_require_correct_roles(self):
         self.assertEqual(self.post("/organization/presets",self.lead)[0],403)
         status,presets=self.post("/organization/presets",self.reviewer)

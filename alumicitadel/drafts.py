@@ -19,7 +19,7 @@ def validate_host_organization(org):
             raise ValueError("Too many or oversized permissions")
     return org
 
-def bind_host_database(path, organization):
+def bind_host_database(path, organization, *, profile_digest=None):
     """Prevent accidental identity reuse when starting a different organization."""
     data=organization_data(validate_host_organization(organization))
     data["agents"].sort(key=lambda a:a["id"])
@@ -31,6 +31,15 @@ def bind_host_database(path, organization):
         existing={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "host_organization" not in existing and existing:
             raise ValueError("Use a new dedicated database for this organization")
+        if "host_profile" in existing:
+            bound=db.execute("SELECT fingerprint FROM host_profile WHERE id=1").fetchone()
+            if profile_digest is None or bound != (profile_digest,):
+                raise ValueError("Database requires its original runtime profile")
+        elif profile_digest is not None and existing:
+            raise ValueError("Use a new dedicated database for a runtime profile")
+        if profile_digest is not None and "host_profile" not in existing:
+            db.execute("CREATE TABLE host_profile (id INTEGER PRIMARY KEY CHECK(id=1), fingerprint TEXT NOT NULL)")
+            db.execute("INSERT INTO host_profile VALUES (1,?)",(profile_digest,))
         db.execute("CREATE TABLE IF NOT EXISTS host_organization (id INTEGER PRIMARY KEY CHECK(id=1), fingerprint TEXT NOT NULL)")
         db.execute("INSERT OR IGNORE INTO host_organization VALUES (1,?)",(digest,))
         if db.execute("SELECT fingerprint FROM host_organization WHERE id=1").fetchone()[0]!=digest:

@@ -27,7 +27,11 @@ def inspect_database(path):
         db.execute("PRAGMA trusted_schema=OFF")
         _validate(db)
         return {"integrity": "ok", "bytes": path.stat().st_size,
-                "running_tasks": db.execute("SELECT COUNT(*) FROM tasks WHERE json_extract(body,'$.state')='running'").fetchone()[0]}
+                "running_tasks": db.execute("SELECT COUNT(*) FROM tasks WHERE json_extract(body,'$.state')='running'").fetchone()[0],
+                "failed_tasks": db.execute("SELECT COUNT(*) FROM tasks WHERE json_extract(body,'$.state')='failed'").fetchone()[0],
+                "open_budget_reservations": db.execute("SELECT COUNT(*) FROM model_usage WHERE state='reserved'").fetchone()[0],
+                "profile_bound": db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='host_profile'").fetchone() is not None,
+                "recovery_policy": "reviewer only; no automatic retry or budget release"}
 
 def _file_sha256(path):
     digest = hashlib.sha256()

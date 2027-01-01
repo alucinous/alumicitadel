@@ -84,7 +84,11 @@ def main():
                         wait(lambda:js("return [...document.querySelectorAll('button')].some(b=>b.textContent===arguments[0]&&!b.disabled)",label))
                         js("const b=[...document.querySelectorAll('button')].find(x=>x.textContent===arguments[0]);if(!b)throw new Error('Missing button');b.click()",label)
                     check("document.querySelector('#sectionNav').hidden")
+                    # A real keyboard action must reach the skip link before the login inputs.
+                    request(prefix+"/actions",{"actions":[{"type":"key","id":"keyboard","actions":[{"type":"keyDown","value":"\ue004"},{"type":"keyUp","value":"\ue004"}]}]})
+                    check("document.activeElement.classList.contains('skip-link')")
                     connect("lead")
+                    check("document.activeElement.id==='welcome' && document.querySelector('#profileForm').hidden")
                     check("document.querySelector('#welcomeSteps').textContent.includes('Delegate a task') && !document.querySelector('#welcomeSteps').textContent.includes('Configure an organization')")
                     js("document.querySelector('#welcomeToggle').click()")
                     check("document.querySelector('#welcomeSteps').hidden && document.querySelector('#welcomeToggle').getAttribute('aria-expanded')==='false'")
@@ -124,7 +128,7 @@ def main():
                     check("document.querySelector('#presetSelect').options.length===6")
                     # Confirm explicitly in the disposable browser; no real operator draft is modified.
                     js("window.confirm=()=>true;document.querySelector('#presetSelect').value='corporation';document.querySelector('#presetLoad').click()")
-                    check("document.querySelector('#draftList').textContent.includes('CEO')")
+                    check("document.querySelector('#draftList').textContent.includes('CEO') && document.querySelector('#profileForm').hidden")
                     check("!document.querySelector('#orgList').textContent.includes('CEO')")
                     button("Reload saved draft")
                     check("document.querySelector('#draftRevision').textContent==='Revision 0' && !document.querySelector('#draftSave').disabled")
@@ -133,6 +137,15 @@ def main():
                     button("Save validated draft")
                     check("document.querySelector('#draftRevision').textContent==='Revision 1'")
                     check("document.querySelector('#draftList').textContent.includes('editor')")
+                    check("!document.querySelector('#profileForm').hidden && document.querySelectorAll('#profileRows .profile-row').length===2")
+                    js("document.querySelector('#profileBackend').value='ollama';document.querySelector('#profileBackend').dispatchEvent(new Event('change'));document.querySelector('#profileModel').value='synthetic-local';document.querySelector('#profileBudget').value='4096';document.querySelector('.profile-cap').value='2000';document.querySelector('.profile-override').value='synthetic-other';")
+                    check("!document.querySelector('#profileModelLabel').hidden")
+                    # Capture only the synthetic exported profile, not any credential.
+                    js("const original=URL.createObjectURL;URL.createObjectURL=(blob)=>{blob.text().then(t=>window.testProfile=JSON.parse(t));return original(blob)};document.querySelector('#profileForm').requestSubmit()")
+                    check("document.querySelector('#status').textContent==='Validated profile exported. Active host unchanged.' && window.testProfile?.budget===4096 && window.testProfile?.backend==='ollama'")
+                    check("document.querySelector('#budgetContent').textContent.includes('Estimated token budget remaining')")
+                    js("delete window.testProfile")
+
                     check("!document.querySelector('#orgList').textContent.includes('editor')")
                     js("document.querySelector('#draftPanel').scrollIntoView({block:'start'})")
                     Path("editor-smoke.png").write_bytes(base64.b64decode(request(prefix+"/screenshot")))
@@ -147,7 +160,7 @@ def main():
                         offenders=js("return [...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,width:Math.round(e.getBoundingClientRect().width)}))")
                         print("Overflow diagnostics:",json.dumps(offenders))
                         raise
-                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing, preset loading, messages and monitor history passed.")
+                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing, profile export, keyboard skip link, preset loading, messages and monitor history passed.")
                 finally:
                     server.shutdown()
                     thread.join(5)

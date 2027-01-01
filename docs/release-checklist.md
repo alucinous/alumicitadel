@@ -29,7 +29,7 @@ as a prerelease with the wheel, source distribution and checksum manifest.
 
 - [ ] Validate the next preview together with offline installer on Windows/Linux Python 3.11 and 3.12.
 - [ ] Verify role-aware browser onboarding, keyboard navigation and independently approved tasks.
-- [ ] Validate draft export/import in a brand-new workspace; no migration of live state.
+- [ ] Validate draft and runtime profile export/import in a brand-new workspace; verify profile restart/backup binding and no migration of live state.
 - [ ] Confirm actual Ollama/n8n/Docker operation on an independent Windows operator machine.
 - [ ] Review threat model, isolation limits, backup and recovery, and unresolved accessibility issues.
 - [ ] Document any unsupported deployment or model, validate package and release notes, choose a new tag.

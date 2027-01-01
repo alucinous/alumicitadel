@@ -30,6 +30,7 @@ def create_server(runtime, port=0):
         "/organization/presets": ({},lambda t,d: runtime.organization_presets(t)),
         "/organization/draft": ({},lambda t,d: runtime.read_draft(t)),
         "/organization/draft/save": ({"revision":_integer,"organization":lambda x:isinstance(x,dict)},lambda t,d: runtime.save_draft(t,**d)),
+        "/organization/profile/preview": ({"revision":_integer,"settings":lambda x:isinstance(x,dict)},lambda t,d: runtime.preview_profile(t,**d)),
         "/organization/list": ({},lambda t,d: runtime.gateway.organization_summary(t)),
         "/monitor/samples": ({},lambda t,d: runtime.resource_history(t)),
         "/monitor/status": ({},lambda t,d: runtime.monitor_status(t)),

@@ -14,6 +14,38 @@ from uuid import uuid4
 class DockerUnavailable(RuntimeError):
     pass
 
+def _local_cli(docker, directory):
+    host="npipe:////./pipe/docker_engine" if os.name=="nt" else "unix:///var/run/docker.sock"
+    env={key:os.environ[key] for key in ("PATH","SYSTEMROOT","WINDIR","HOME","USERPROFILE","TEMP","TMP") if key in os.environ}
+    return [str(Path(docker).resolve()),"--config",directory,"--host",host],env
+
+
+def inspect_local_docker(image=None):
+    """Opt-in, read-only local engine/image check; never uses a remote context."""
+    if image is not None:
+        DockerMockModel(image)
+    docker=shutil.which("docker")
+    report={"engine":"CLI unavailable","image":"not requested" if image is None else "not confirmed"}
+    if docker is None:
+        return report
+    with tempfile.TemporaryDirectory() as directory:
+        prefix,env=_local_cli(docker,directory)
+        def read(*args):
+            return subprocess.run(prefix+list(args),capture_output=True,timeout=5,check=True,shell=False,env=env,cwd=directory).stdout.strip()
+        try:
+            os_type=read("version","--format","{{.Server.Os}}")
+        except (OSError,subprocess.SubprocessError):
+            report["engine"]="local engine unavailable"
+            return report
+        report["engine"]="linux ready" if os_type==b"linux" else "unsupported engine OS"
+        if image is not None and report["engine"]=="linux ready":
+            try:
+                report["image"]="installed" if read("image","inspect","--format","{{.Id}}",image)==image.encode("ascii") else "not confirmed"
+            except (OSError,subprocess.SubprocessError):
+                report["image"]="not confirmed"
+    return report
+
+
 class DockerMockModel:
     def __init__(self, image, timeout=30):
         if not isinstance(image,str) or not re.fullmatch(r"sha256:[a-f0-9]{64}",image):
@@ -29,11 +61,9 @@ class DockerMockModel:
         if docker is None:
             raise DockerUnavailable("Docker CLI is unavailable")
         # Select the local engine explicitly; never reuse a remote Docker context.
-        host="npipe:////./pipe/docker_engine" if os.name=="nt" else "unix:///var/run/docker.sock"
-        env={key:os.environ[key] for key in ("PATH","SYSTEMROOT","WINDIR","HOME","USERPROFILE","TEMP","TMP") if key in os.environ}
         name="alumicitadel-"+uuid4().hex
         with tempfile.TemporaryDirectory() as directory:
-            prefix=[str(Path(docker).resolve()),"--config",directory,"--host",host]
+            prefix,env=_local_cli(docker,directory)
             command=prefix+[
                 "run","--rm","--name",name,"--pull","never","--network","none",
                 "--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",

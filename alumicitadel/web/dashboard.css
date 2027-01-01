@@ -33,3 +33,6 @@ main{overflow-wrap:anywhere}
 .setup-help pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#f4f6f9;border-radius:7px}
 details summary:focus-visible,section:focus-visible,main:focus-visible{outline:3px solid #81c6bb;outline-offset:3px}
 @media(max-width:650px){.guide-steps{grid-template-columns:minmax(0,1fr)}}
+.profile-box{border-top:1px solid var(--line);margin-top:22px;padding-top:20px}.profile-box>p{margin:4px 0 14px}.profile-rows{display:grid;gap:10px}.profile-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(130px,1fr) minmax(130px,1fr);gap:12px;align-items:end;border:1px solid var(--line);padding:12px;border-radius:8px}.profile-row>*{min-width:0}.profile-agent{font-size:13px;font-weight:650;overflow-wrap:anywhere}
+@media(max-width:960px){.profile-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.profile-agent{grid-column:1/-1}}
+@media(max-width:650px){.profile-row{grid-template-columns:minmax(0,1fr)}}

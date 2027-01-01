@@ -71,10 +71,26 @@
       </form>
     </div>
     <div class="actions"><button id="draftSave" type="button">Save validated draft</button><button id="draftReload" type="button" class="secondary">Reload saved draft</button><button id="draftExport" type="button" class="secondary">Export JSON</button></div>
+    <div class="profile-box" aria-labelledby="profileTitle">
+      <h3 id="profileTitle">Next workspace · runtime profile</h3>
+      <p id="profileHint">Configure the saved draft. This does not change the running host.</p>
+      <form id="profileForm" hidden>
+        <div class="formgrid"><label>Backend<select id="profileBackend"><option value="mock">Offline mock (default)</option><option value="ollama">Local Ollama</option><option value="docker-mock">Docker fixed mock</option></select></label><label>Global token allowance<input id="profileBudget" type="number" min="1" max="1000000000000" step="1" value="8192" required></label></div>
+        <label id="profileModelLabel" hidden>Default installed model<input id="profileModel" maxlength="128" placeholder="qwen2.5:3b"></label>
+        <label id="profileImageLabel" hidden>Trusted installed image ID<input id="profileImage" maxlength="71" placeholder="sha256:…"></label>
+        <p>Optional limits are estimated accounting allowances, not hard provider-side token caps. Only agents with a manager can execute.</p>
+        <div id="profileRows" class="profile-rows"></div>
+        <button type="submit">Validate and export profile</button>
+      </form>
+    </div>
     <details class="setup-help"><summary>Activate this configuration in a new workspace</summary>
       <ol><li>Save the validated draft, then export its JSON.</li><li>In a private terminal, use the path to your exported file and a new directory:</li></ol>
       <pre><code>python -m alumicitadel init new-workspace --organization organization-draft.json
 python -m alumicitadel serve new-workspace</code></pre>
+      <p>If you also exported a runtime profile, use it instead of the last command:</p>
+      <pre><code>python -m alumicitadel profile-check new-workspace runtime-profile.json
+python -m alumicitadel serve new-workspace --profile runtime-profile.json</code></pre>
+      <p>Keep the profile for restarts and backups. A profile-bound database cannot be reopened with another profile or without it. Configure Ollama to run fully locally before opting in; no models or images are downloaded by the profile editor.</p>
       <p>Use the new host's tokens. This does not copy tasks, memory, session tokens, or databases from the active workspace.</p>
     </details>
   </section>

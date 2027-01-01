@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/integration.yml"
       - "alumicitadel/container_model.py"
+      - "alumicitadel/profile.py"
+      - "alumicitadel/validation.py"
+      - "alumicitadel/cli.py"
       - "alumicitadel/local_api.py"
       - "alumicitadel/web/**"
       - "alumicitadel/host.py"
@@ -23,7 +26,7 @@ jobs:
       - name: Prepare public test image on CI only
         run: docker pull python:3.11-slim
       - name: Run restricted container using immutable local image ID
-        run: python -m alumicitadel.demo --docker-image "$(docker image inspect --format '{{.Id}}' python:3.11-slim)"
+        run: python -m alumicitadel validate --docker-check --run-docker --docker-image "$(docker image inspect --format '{{.Id}}' python:3.11-slim)"
   browser:
     timeout-minutes: 8
     runs-on: ubuntu-latest
