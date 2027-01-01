@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0b2",
+  "target": "ae73e12df14037e968f2bd74acfad3b31a11e4d8",
+  "runs": {
+    "tests": 53153982193,
+    "browser": 53153982214,
+    "live": 53153982217,
+    "package": 53153982220,
+    "nano": 53153982188
+  },
+  "artifact": {
+    "id": 18407915422,
+    "digest": "sha256:b14ad6f9bd5aeb9253dd8649f935dedc1d130bc7af437c6efdae8e9d33c342a0"
+  }
+}
