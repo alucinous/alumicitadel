@@ -9,7 +9,7 @@ files and third-party components can have separate terms.
 | Reference | License | Relevant pattern | Decision |
 |---|---|---|---|
 | [LangGraph](https://github.com/langchain-ai/langgraph) | MIT | Persistent state, human review and execution traces | Add bounded chronological reviewer-only task traces; retain explicit approval; no automatic resume |
-| [Pydantic AI](https://github.com/pydantic/pydantic-ai) | MIT | Typed inputs, evaluations and model abstraction | Keep strict local API schemas and expand regression fixtures; defer adding a framework |
+| [Pydantic AI](https://github.com/pydantic/pydantic-ai) | MIT | Typed inputs, evaluations and model abstraction | Keep strict local API schemas and add disposable scenario evaluations; defer adding a framework |
 | [smolagents](https://github.com/huggingface/smolagents) | Apache-2.0 | Model-neutral agents and explicit sandboxing | Learn from isolation boundaries; do not execute untrusted model-generated code |
 | [Ollama](https://github.com/ollama/ollama) | MIT | Local model inventory and explicit generation API | Recheck inventory before inference; reject remote markers and ambiguous matches; keep cloud-disabled trusted daemon requirement |
 | [psutil](https://github.com/giampaolo/psutil) | BSD-3-Clause | Process and system metrics | Keep existing bounded host metrics; review optional system-wide collection separately |
@@ -29,8 +29,8 @@ requires the other and neither sends diagnostic reports automatically.
 
 ## Next experiments
 
-- Add deterministic scenario-based evaluation fixtures and compare model outcomes
-  without storing real prompts or making paid requests by default.
+- Expand the [deterministic evaluation fixtures](evaluation.md) with more scenarios;
+  do not use real prompts or send paid requests by default.
 - Explore reviewable workflow dependency graphs with explicit independent
   authorization at each task, not automatic replay.
 - Consider local resource pressure and context-length constraints separately

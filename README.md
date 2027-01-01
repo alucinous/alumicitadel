@@ -12,6 +12,7 @@ cd alumicitadel
 python -m unittest discover -s tests -v
 python -m alumicitadel.demo
 python -m alumicitadel validate
+python -m alumicitadel evaluate
 ```
 
 The demo creates a temporary SQLite database, provisions three local identities, delegates a task, obtains independent human approval (simulated by trusted demo code), invokes a mock worker in a separate process, records the result, acknowledges a message and reads approved memory. No network connection or model download is required.
@@ -23,6 +24,16 @@ python -m alumicitadel.demo --ollama qwen2.5:3b
 ```
 
 The operator validation command produces a sanitized report with synthetic inputs; optional service checks are explicit. The adapter uses only fixed loopback Ollama inventory/generation endpoints. Before each inference it checks for a unique matching inventory entry without remote-model markers. Configure the trusted Ollama daemon to disable cloud access when offline operation is required. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; offline regression tests use a synthetic loopback HTTP server; separate live-service CI verified real CPU inference.
+
+## Reproducible evaluation (development preview)
+
+Run `python -m alumicitadel evaluate` for six disposable, deterministic
+governance scenarios without network access. Optionally run
+`python -m alumicitadel evaluate --ollama-model qwen2.5:3b` for three fixed
+synthetic local-model checks after governance passes. The report separates
+policy checks from model output checks, reports timing and accounted/reported
+token totals, and does not include prompts, answers or credentials.
+See [evaluation guide](docs/evaluation.md) for scope and limitations.
 
 ## Offline installation (development preview)
 
@@ -97,6 +108,7 @@ maintainer-controlled PyPI process; the package is not published there by this c
 | Local API | Loopback-only JSON transport with existing bearer sessions; no remote or provisioning endpoints |
 | Dashboard | Scoped tasks and linked follow-ups, mailbox, preset draft editor, resource samples and operational history |
 | Operator tools | Setup, local diagnostics and explicit SQLite backup/restore to new files |
+| Evaluation | Six offline governance scenarios and explicit optional local-model acceptance checks |
 | Research | Explicit host allowlist for supervised HTTPS source capture with fingerprints; disabled by default |
 | n8n | Three inactive manual workflow examples with separate credentials; real Linux import and supervised execution passed |
 | CI | Linux and Windows; Python 3.11 and 3.12 |
