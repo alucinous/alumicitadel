@@ -119,6 +119,41 @@ general Portuguese support, throughput, Windows compatibility, or production
 fitness. No hosted NVIDIA request was made. The full bilingual comparison is
 an opt-in operator test.
 
+### Windows operator acceptance (2027-01-01)
+
+An operator-provided report from a Windows run of the local `audit-models`
+command (schema 1) showed these results. This is manually reported acceptance,
+separate from CI and not independently reproduced on the operator's machine.
+Both models completed all six synthetic scenarios.
+
+| Model | Exact matches | English | Portuguese | Reported total tokens | Elapsed sum |
+|---|---:|---:|---:|---:|---:|
+| `qwen2.5:3b` | 6/6 | 3/3 | 3/3 | 307 | 66.500 s |
+| `nemotron-3-nano:4b` | 5/6 | 3/3 | 2/3 | 227 | 81.188 s |
+
+All six independent synthetic runtime governance checks passed (including
+approval, rejection, memory scope, budget, linked-task approval and restart).
+Overall: 17/18 checks passed; the aggregate correctly returned
+`requested_checks_passed: false`. The Nano `pt_select_fact` case was an exact
+match failure; the report does not retain the response, so its cause
+(factual selection versus output formatting) is unknown.
+
+The requested parameters were context 2,048, maximum output 512, thinking
+disabled and unload after every case. The elapsed sums include model
+loading and request overhead. Token counts depend on each model's tokenizer;
+this single small comparison does not establish general quality, multilingual
+competence or throughput. The report does not independently establish
+hardware acceleration, peak memory usage or daemon cloud configuration.
+No hosted trial result is included.
+
+**Decision:** keep the current default unchanged. Qwen is the preferred
+candidate for this operator's validated Portuguese use cases; Nano remains
+an experimental local alternative, not a production approval. Do not relax
+the exact-match or governance gates. Next evaluation: expand Portuguese
+fact selection, source grounding and structured-output cases, capture
+resource usage, and distinguish cold-load latency from warm inference
+before considering model routing changes.
+
 Hosted: only after personally reviewing and accepting current trial terms,
 verifying that the NVIDIA account is eligible and is not set up for any paid
 usage, and generating a trial API key in the NVIDIA console, set
