@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** The [published 0.1.0a1 alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) has been preserved; this source targets the first experimental Beta candidate (`0.1.0b1`). A candidate build is not a published release. See the [candidate notes](docs/release-notes/0.1.0b1.md). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download the published Beta 0.1.0b1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). Main is now the next unreleased development preview (`0.1.0b2.dev0`), not the published Beta. Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 
@@ -28,10 +28,10 @@ The operator validation command produces a sanitized report with synthetic input
 
 Download a trusted wheel and its matching SHA256SUMS.txt from the release or
 the selected preview CI artifact. From this checkout, run the standalone
-installer with explicit paths (the example uses the published alpha):
+installer with explicit paths (the example uses the published Beta):
 
 ```bash
-python tools/install.py --wheel alumicitadel-0.1.0a1-py3-none-any.whl --checksums SHA256SUMS.txt --destination citadel-install --template corporation
+python tools/install.py --wheel alumicitadel-0.1.0b1-py3-none-any.whl --checksums SHA256SUMS.txt --destination citadel-install --template corporation
 ```
 
 The installer verifies the wheel digest, creates a new virtual environment,
@@ -43,7 +43,7 @@ integrity, not publisher authenticity. See [operator guide](docs/operator-guide.
 
 ## Guided setup
 
-From the checkout or installed alpha wheel:
+From the checkout or installed Beta wheel:
 
 ```bash
 python -m alumicitadel templates
@@ -144,7 +144,7 @@ See [runtime operational notes](docs/runtime.md) before deploying and the [relea
 - Extend Docker validation to Windows and design production isolation before introducing untrusted workers or plugins.
 - Validate and expand the opt-in research capture, improve provenance and evidence review.
 - Expand browser coverage, expand n8n deployment validation, and improve the draft editor and operator onboarding.
-- Validate preview installation and onboarding on additional operator machines; prepare an explicitly reviewed Beta and later registry publication.
+- Validate preview installation and onboarding on additional operator machines; gather feedback on the experimental Beta and prepare later registry publication.
 
 ## Português
 

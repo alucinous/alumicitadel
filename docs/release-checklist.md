@@ -25,7 +25,21 @@ The [publication workflow](https://github.com/alucinous/alumicitadel/actions/run
 confirmed [v0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1)
 as a prerelease with the wheel, source distribution and checksum manifest.
 
-## Beta readiness criteria (not a release claim)
+## Published experimental Beta evidence
+
+The Beta commit db022051805dedffcef14701e78e3bf0088db615 passed
+[175 regression tests on Windows/Linux Python 3.11 and 3.12](https://github.com/alucinous/alumicitadel/actions/runs/53111014559),
+[browser and restricted Docker checks](https://github.com/alucinous/alumicitadel/actions/runs/53111014538),
+[Ollama, n8n and supervised HTTPS capture](https://github.com/alucinous/alumicitadel/actions/runs/53111014516),
+and [packaging and independent offline installation](https://github.com/alucinous/alumicitadel/actions/runs/53111014524).
+The [publication workflow](https://github.com/alucinous/alumicitadel/actions/runs/53111859018)
+verified the exact candidate and published [v0.1.0b1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1)
+as a prerelease with the wheel, source archive and checksum manifest.
+These are public automated results for the tagged commit, not proof of
+production readiness, independent audit, universal deployment compatibility,
+or registry publication.
+
+## Review criteria for future previews
 
 - [ ] Validate the next preview together with offline installer on Windows/Linux Python 3.11 and 3.12.
 - [ ] Verify role-aware browser onboarding, keyboard navigation and independently approved tasks.

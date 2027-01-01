@@ -1,9 +1,7 @@
 # Registry publishing preparation
 
 **No PyPI or TestPyPI publication has been made by this checklist.**
-The published Alpha is on [GitHub Releases](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1).
-The active Beta candidate is not a published Beta release. No registry workflow
-is enabled and no account credentials are stored here.
+The [experimental Beta 0.1.0b1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1) and preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) are on GitHub Releases. Main is the next unreleased development preview. No registry workflow is enabled and no account credentials are stored here.
 
 ## Validate the chosen release candidate
 
