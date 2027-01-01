@@ -13,6 +13,7 @@ on:
       - "alumicitadel/budget.py"
       - "alumicitadel/tasks.py"
       - "alumicitadel/task_store.py"
+      - "pyproject.toml"
 permissions:
   contents: read
 jobs:

@@ -14,6 +14,7 @@ import time
 import urllib.request
 import urllib.error
 
+from tools.dashboard_accessibility import DOM_CHECKS, verify_accessibility
 from alumicitadel.host import build_host
 from alumicitadel.local_api import create_server
 
@@ -63,6 +64,13 @@ def main():
                 print("Browser condition:",script)
                 print("Dashboard status:",js("return {status:document.querySelector('#status')?.textContent,identity:document.querySelector('#identity')?.textContent,logoutDisabled:document.querySelector('#logout')?.disabled}"))
                 raise
+        def audit(profile_ids=()):
+            dom=js("return ("+DOM_CHECKS+")()")
+            ax=request(prefix+"/goog/cdp/execute",{"cmd":"Accessibility.getFullAXTree","params":{}})
+            result=verify_accessibility(dom,ax["nodes"],expected_profile_ids=profile_ids)
+            print("Targeted browser accessibility checks:",result)
+        def key(value):
+            request(prefix+"/actions",{"actions":[{"type":"key","id":"keyboard","actions":[{"type":"keyDown","value":value},{"type":"keyUp","value":value}]}]})
         with tempfile.TemporaryDirectory() as folder:
             r=build_host(Path(folder)/"browser.sqlite3")
             sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
@@ -87,8 +95,12 @@ def main():
                     # A real keyboard action must reach the skip link before the login inputs.
                     request(prefix+"/actions",{"actions":[{"type":"key","id":"keyboard","actions":[{"type":"keyDown","value":"\ue004"},{"type":"keyUp","value":"\ue004"}]}]})
                     check("document.activeElement.classList.contains('skip-link')")
+                    key("\ue007")
+                    check("document.activeElement.id==='mainContent'")
+                    audit()
                     connect("lead")
                     check("document.activeElement.id==='welcome' && document.querySelector('#profileForm').hidden")
+                    audit()
                     check("document.querySelector('#welcomeSteps').textContent.includes('Delegate a task') && !document.querySelector('#welcomeSteps').textContent.includes('Configure an organization')")
                     js("document.querySelector('#welcomeToggle').click()")
                     check("document.querySelector('#welcomeSteps').hidden && document.querySelector('#welcomeToggle').getAttribute('aria-expanded')==='false'")
@@ -115,6 +127,7 @@ def main():
                     check("document.querySelector('#actions').textContent.includes('Execute')")
                     button("Execute")
                     check("document.querySelector('#taskState').textContent==='completed'")
+                    audit()
                     check("document.querySelector('#detail').textContent.includes('Simulated response')")
                     check("document.querySelectorAll('#detail img').length===0")
                     switch("reviewer")
@@ -141,6 +154,13 @@ def main():
                     check("!document.querySelector('#profileForm').hidden && document.querySelectorAll('#profileRows .profile-row').length===2")
                     js("document.querySelector('#profileBackend').value='ollama';document.querySelector('#profileBackend').dispatchEvent(new Event('change'));document.querySelector('#profileModel').value='synthetic-local';document.querySelector('#profileBudget').value='4096';document.querySelector('.profile-cap').value='2000';document.querySelector('.profile-override').value='synthetic-other';")
                     check("!document.querySelector('#profileModelLabel').hidden")
+                    audit(("worker","editor"))
+                    check("document.querySelector('#draftList [aria-pressed=true]')!==null")
+                    js("document.querySelector('#draftList button').focus()")
+                    key("\ue007")
+                    check("document.activeElement.id==='draftFormTitle'")
+                    # Return to the same exported profile workflow after keyboard editing.
+                    js("document.querySelector('#profileBackend').value='ollama';document.querySelector('#profileBackend').dispatchEvent(new Event('change'));")
                     # Capture only the synthetic exported profile, not any credential.
                     js("const original=URL.createObjectURL;URL.createObjectURL=(blob)=>{blob.text().then(t=>window.testProfile=JSON.parse(t));return original(blob)};document.querySelector('#profileForm').requestSubmit()")
                     check("document.querySelector('#status').textContent==='Validated profile exported. Active host unchanged.' && window.testProfile?.budget===4096 && window.testProfile?.backend==='ollama'")
@@ -154,6 +174,7 @@ def main():
                     out=Path("browser-smoke.png")
                     out.write_bytes(base64.b64decode(request(prefix+"/screenshot")))
                     request(prefix+"/window/rect",{"width":390,"height":844})
+                    audit(("worker","editor"))
                     Path("mobile-smoke.png").write_bytes(base64.b64decode(request(prefix+"/screenshot")))
                     try:
                         check("document.documentElement.scrollWidth<=window.innerWidth")

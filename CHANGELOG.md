@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a2.dev3 — unreleased development preview
+
+- Improve semantic heading order, named agent-specific controls, keyboard navigation, keyboard-scrollable details, visible focus and mobile control targets.
+- Add targeted real Chromium accessibility regression checks: accessible names, heading order, navigation, computed text contrast and responsive overflow. These do not certify WCAG or replace assistive-technology review.
+- Verify candidate wheel and source archive together, including both checksums, version/metadata, wheel RECORD, bounded archive members and exact runtime file equivalence; integrate validation into the packaging pipeline without publishing.
+- Document remaining Beta review gates, independent Windows operator acceptance and registry configuration. No new release tag or external registry upload.
+
 ## 0.1.0a2.dev2 — unreleased development preview
 
 - Associate new supervised token reservations with their task; mark interrupted reservations in the same transaction as recovery, preserving the estimate and never retrying automatically.

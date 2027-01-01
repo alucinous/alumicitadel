@@ -7,6 +7,8 @@ on:
       - "pyproject.toml"
       - "tools/install.py"
       - "tools/installed_preview_smoke.py"
+      - "tools/verify_candidate.py"
+      - "tests/test_candidate_verification.py"
       - "alumicitadel/**"
       - "CHANGELOG.md"
       - "README.md"
@@ -45,12 +47,18 @@ jobs:
           "$RUNNER_TEMP/citadel-preview/bin/python" -c 'from importlib.resources import files; assert all(files("alumicitadel").joinpath("web", n).is_file() for n in ("index.html","dashboard.css","dashboard.js"))'
       - name: Record package hashes
         run: sha256sum dist/* > SHA256SUMS.txt
+      - name: Verify both distributions and matching runtime files
+        shell: bash
+        run: |
+          VERSION=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          python tools/verify_candidate.py . --version "$VERSION" | tee candidate-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: alumicitadel-preview-candidate
           path: |
             dist/*
             SHA256SUMS.txt
+            candidate-report.json
   offline-installer:
     needs: package
     runs-on: ${{ matrix.os }}
@@ -68,4 +76,9 @@ jobs:
         with:
           name: alumicitadel-preview-candidate
           path: candidate-artifact
+      - name: Verify downloaded candidate before independent installation
+        shell: bash
+        run: |
+          VERSION=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          python tools/verify_candidate.py candidate-artifact --version "$VERSION"
       - run: python tools/installed_preview_smoke.py candidate-artifact
