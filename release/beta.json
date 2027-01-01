@@ -1,0 +1,14 @@
+{
+  "version": "0.1.0b1",
+  "target": "db022051805dedffcef14701e78e3bf0088db615",
+  "runs": {
+    "tests": 53111014559,
+    "browser": 53111014538,
+    "live": 53111014516,
+    "package": 53111014524
+  },
+  "artifact": {
+    "id": 18390800161,
+    "digest": "sha256:5d255cbae5244d0fe9b2b9691e67eadd2cddccf9d617fb03c0e297d2d3b4d988"
+  }
+}
