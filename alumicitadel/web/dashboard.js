@@ -68,7 +68,7 @@ function renderOrg(){
   const parent=$("parentTask"), old=parent.value;parent.replaceChildren();
   const independent=element("option","Independent task");independent.value="";parent.append(independent);
   for(const task of rows.filter(t=>t.recipient===session.id&&["approved","completed"].includes(t.state))){
-    const opt=element("option",t.permission+" · "+t.id.slice(0,8));opt.value=task.id;parent.append(opt);
+    const opt=element("option",task.permission+" · "+task.id.slice(0,8));opt.value=task.id;parent.append(opt);
   }
   if([...parent.options].some(o=>o.value===old))parent.value=old;
 }
