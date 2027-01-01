@@ -14,6 +14,28 @@ Use an explicit release tag only after reviewing the selected commit. Do not mar
 
 The 0.1.0a1 candidate passed 111 offline tests across [Windows/Linux CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645984), [real Docker and Chrome smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726), and [wheel/source distribution build and install](https://github.com/alucinous/alumicitadel/actions/runs/53043645976). [Live service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) passed real Ollama CPU inference, HTTPS capture, and n8n 3.7.9 credential/workflow import and supervised execution on disposable Linux. An earlier n8n initialization failure was fixed by waiting for database readiness before importing credentials. This does not validate separate-network Windows deployments. These are evidence for the tested commit, not a published release.
 
+## Published Alpha evidence
+
+The final Alpha commit f07922c304a95d3789dcb790dfcc8e9f0904981e passed
+[133 tests in four CI jobs](https://github.com/alucinous/alumicitadel/actions/runs/53079627652),
+[browser and Docker checks](https://github.com/alucinous/alumicitadel/actions/runs/53079627634),
+[real service checks](https://github.com/alucinous/alumicitadel/actions/runs/53079627602),
+and [packaging](https://github.com/alucinous/alumicitadel/actions/runs/53079627653).
+The [publication workflow](https://github.com/alucinous/alumicitadel/actions/runs/53079849781)
+confirmed [v0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1)
+as a prerelease with the wheel, source distribution and checksum manifest.
+
+## Beta readiness criteria (not a release claim)
+
+- [ ] Validate the next preview together with offline installer on Windows/Linux Python 3.11 and 3.12.
+- [ ] Verify role-aware browser onboarding, keyboard navigation and independently approved tasks.
+- [ ] Validate draft export/import in a brand-new workspace; no migration of live state.
+- [ ] Confirm actual Ollama/n8n/Docker operation on an independent Windows operator machine.
+- [ ] Review threat model, isolation limits, backup and recovery, and unresolved accessibility issues.
+- [ ] Document any unsupported deployment or model, validate package and release notes, choose a new tag.
+- [ ] Review registry account/authentication and publication readiness; no automatic PyPI publishing.
+- [ ] Obtain genuine user feedback where available; do not imply external adoption or program eligibility.
+
 ## Release hardening
 
 - Confirm cooperative CLI workspace lock blocks overlapping snapshot/host operations.

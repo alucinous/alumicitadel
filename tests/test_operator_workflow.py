@@ -57,6 +57,36 @@ class OperatorTests(unittest.TestCase):
         self.assertEqual(subprocess.run(cmd,capture_output=True).returncode,0)
         self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode,0)
 
+    def test_import_saved_draft_creates_independent_workspace(self):
+        source=self.root/"draft.json"
+        source.write_text(json.dumps(organization_data(get_preset("research_lab"))),encoding="utf-8")
+        contents=source.read_bytes()
+        destination=self.root/"imported"
+        result=initialize(destination,organization=source)
+        self.assertIsNone(result["preset"])
+        self.assertEqual(load_organization(destination/"organization.json").agents,get_preset("research_lab").agents)
+        self.assertFalse((destination/"citadel.sqlite3").exists())
+        self.assertEqual(source.read_bytes(),contents)
+        with self.assertRaises(FileExistsError):initialize(destination,organization=source)
+        with self.assertRaises(ValueError):initialize(self.root/"other","custom",organization=source)
+
+    def test_import_invalid_reserved_identity_does_not_create_workspace(self):
+        source=self.root/"invalid.json"
+        source.write_text(json.dumps({"agents":[{"id":"reviewer","role":"Invalid"}]}),encoding="utf-8")
+        destination=self.root/"invalid"
+        with self.assertRaises(ValueError):initialize(destination,organization=source)
+        self.assertFalse(destination.exists())
+
+    def test_cli_import_and_preset_are_mutually_exclusive(self):
+        source=self.root/"draft.json"
+        source.write_text(json.dumps(organization_data(get_preset("custom"))),encoding="utf-8")
+        destination=self.root/"imported"
+        cmd=[sys.executable,"-m","alumicitadel","init",str(destination),"--organization",str(source)]
+        self.assertNotEqual(subprocess.run(cmd+["--template","custom"],capture_output=True).returncode,0)
+        self.assertFalse(destination.exists())
+        self.assertEqual(subprocess.run(cmd,capture_output=True).returncode,0)
+        self.assertFalse((destination/"citadel.sqlite3").exists())
+
     def test_backup_restore_preserves_state_and_requires_new_file(self):
         db=self.root/"original.db"
         r=build_host(db,agent_limits={"worker":2000})

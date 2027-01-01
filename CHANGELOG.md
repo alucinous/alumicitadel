@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0a2.dev0 — unreleased development preview
+
+- Offline checksum-verified wheel installer with a dedicated virtual environment, synthetic validation and new workspace.
+- Validated organization draft import into a new workspace without copying an active database.
+- Role-specific dashboard onboarding, keyboard entry point, safer session-reset cleanup, and guide for the draft activation flow.
+- Cross-platform independent wheel installation smoke matrix.
+
 ## 0.1.0a1 — experimental alpha
 
 - Cooperative CLI host/backup exclusion, optional restore digest verification and stricter source report validation.
@@ -22,4 +29,4 @@
 
 A preview is not production security software. No arbitrary untrusted code, unrestricted external source fetching, remote API exposure, automatic factual verification, encrypted storage, or production identity system. The [separate live-service CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) verified Ollama inference, a supervised HTTPS capture and real n8n 3.7.9 import and supervised execution in a disposable Linux same-network-namespace instance. Operator-machine checks are separate. See [release checklist](docs/release-checklist.md) and [runtime notes](docs/runtime.md).
 
-No release tag is implied by this candidate section. See [candidate release notes](docs/release-notes/0.1.0a1.md).
+The [Alpha v0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) was published. See [release notes](docs/release-notes/0.1.0a1.md).

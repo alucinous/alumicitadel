@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alumicitadel"
-version = "0.1.0a1"
+version = "0.1.0a2.dev0"
 description = "Local-first supervised multi-agent organizational orchestration"
 readme = "README.md"
 license = "MIT"

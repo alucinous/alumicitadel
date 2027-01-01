@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/preview-build.yml"
       - "pyproject.toml"
+      - "tools/install.py"
+      - "tools/installed_preview_smoke.py"
       - "alumicitadel/**"
       - "CHANGELOG.md"
       - "docs/release-notes/**"
@@ -38,7 +40,25 @@ jobs:
         run: sha256sum dist/* > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: alumicitadel-alpha-candidate
+          name: alumicitadel-preview-candidate
           path: |
             dist/*
             SHA256SUMS.txt
+  offline-installer:
+    needs: package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: alumicitadel-preview-candidate
+          path: candidate-artifact
+      - run: python tools/installed_preview_smoke.py candidate-artifact

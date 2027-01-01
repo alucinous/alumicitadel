@@ -20,3 +20,16 @@ main{overflow-wrap:anywhere}
 
 #draftPanel>.inline{margin-bottom:16px}#presetSelect{flex:1;min-width:0}#mailList .orgrow{align-items:flex-start}#mailList .orgrow>div{flex:1}#sampleList{margin-bottom:18px}input,select,textarea{min-width:0;max-width:100%}
 @media(max-width:650px){#draftPanel>.inline{display:grid;grid-template-columns:minmax(0,1fr)}#mailList .orgrow{flex-wrap:wrap}}
+
+/* Keyboard navigation and role-scoped onboarding. */
+.skip-link{position:absolute;left:16px;top:8px;transform:translateY(-160%);z-index:10;background:white;color:var(--ink);padding:8px 12px;border-radius:6px}
+.skip-link:focus{transform:none}
+.welcome{margin-bottom:20px}.welcome .sectionhead{margin-bottom:10px}
+.guide-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px;padding-left:22px;margin:12px 0 0}
+.guide-steps li{padding:3px 0 5px 3px;min-width:0}.guide-steps a{color:var(--accent);font-weight:700;text-underline-offset:3px}.guide-steps p{margin-top:3px}
+.login-help,.setup-help{border-top:1px solid var(--line);padding-top:12px;margin:14px 0;color:var(--ink);font-size:14px}
+.login-help summary,.setup-help summary{cursor:pointer;font-weight:650;color:var(--accent)}
+.login-help ol,.setup-help ol{padding-left:22px;margin:8px 0}
+.setup-help pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#f4f6f9;border-radius:7px}
+details summary:focus-visible,section:focus-visible,main:focus-visible{outline:3px solid #81c6bb;outline-offset:3px}
+@media(max-width:650px){.guide-steps{grid-template-columns:minmax(0,1fr)}}

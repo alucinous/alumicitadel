@@ -4,6 +4,46 @@ This experimental alpha is local-first. Keep each workspace in a private
 directory outside shared folders and Git repositories. Do not use actual
 credentials or sensitive records in test workspaces; SQLite backups are plaintext.
 
+## Offline installer (next development preview)
+
+Download a wheel and SHA256SUMS.txt from the same trusted GitHub release
+or CI artifact. Keep the installer checkout and downloads outside shared
+directories. Example for the published Alpha wheel:
+
+```bash
+python tools/install.py --wheel alumicitadel-0.1.0a1-py3-none-any.whl --checksums SHA256SUMS.txt --destination citadel-install --template sports_club
+```
+
+The destination must not exist, and its parent must already exist. The
+installer verifies the checksum before writing, creates its own venv with
+bundled pip, installs only the supplied wheel without index/dependencies,
+runs synthetic offline validation and initializes a workspace without a database.
+An interruption leaves an INSTALL_INCOMPLETE marker where possible; inspect
+it, leave existing data untouched, and use a new directory for a retry.
+A matching checksum does not authenticate an untrusted download.
+
+Start separately from a private terminal:
+
+Windows PowerShell:
+```powershell
+& ".\citadel-install\venv\Scripts\python.exe" -I -m alumicitadel serve ".\citadel-install\workspace"
+```
+
+Linux/macOS:
+```bash
+./citadel-install/venv/bin/python -I -m alumicitadel serve ./citadel-install/workspace
+```
+
+No Ollama, Docker, n8n, or network is needed for the default mock.
+The installer does not configure OS startup, firewall, PATH or existing workspaces.
+On Linux, Python must include its standard venv/ensurepip support; install
+that prerequisite using your distribution's normal package manager if missing.
+
+Em português: baixe o wheel e o SHA256SUMS.txt correspondentes de uma fonte
+confiável. O instalador cria uma pasta nova, valida a integridade e inicializa
+um ambiente independente. Não instala serviços externos nem modifica o Python
+do sistema. Inicie o painel separadamente usando o comando acima.
+
 ## Start without external services
 
 Python 3.11+ is required. From a checkout (or after installing the alpha wheel):
@@ -27,6 +67,19 @@ Presets: `corporation`, `sports_club`, `research_lab`, `game_studio`,
 in the reviewer-only draft panel. Save before exporting; use a **new** dedicated
 workspace/database for an exported organization. Do not overwrite an active
 organization file if its database is already in use.
+
+In the development preview, a reviewer can save and export the draft, then
+import that JSON into an independent workspace:
+
+```bash
+python -m alumicitadel init new-workspace --organization organization-draft.json
+python -m alumicitadel serve new-workspace
+```
+
+The import validates the entire configuration and reserved identity before
+creating the destination, refuses existing directories, and copies no database,
+tasks, memory, or tokens. Use the new host's separately issued sessions.
+The dashboard guide is role-specific and does not grant permissions.
 
 ## Collaboration
 
