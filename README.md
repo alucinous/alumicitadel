@@ -70,6 +70,18 @@ Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the 
 
 Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53079627602) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53079627634) passed; Windows Docker validation remains pending.
 
+## Examples and interface
+
+Follow the [practical walkthroughs](docs/examples.md) for a company, sports club,
+research lab or other generic organization. The screenshot below is from the
+actual automated browser test of the development preview with synthetic data.
+
+![AlumiCitadel reviewer operations panel with a completed synthetic task](docs/images/prebeta-operations.png)
+
+[Organization editor and mobile preview](docs/examples.md#real-interface-preview).
+See [registry publication preparation](docs/publishing.md) for the explicit
+maintainer-controlled PyPI process; the package is not published there by this checkout.
+
 ## Features
 
 | Component | Current capability |
