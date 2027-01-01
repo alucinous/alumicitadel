@@ -41,6 +41,19 @@ For an explicit bilingual comparison of two separately installed local models:
 python -m alumicitadel audit-models --ollama-model qwen2.5:3b --ollama-model nemotron-3-nano:4b
 ```
 
+For the opt-in extended suite (12 cases per model, including strict JSON
+and Portuguese source/fact selection), append `--extended`:
+
+```bash
+python -m alumicitadel audit-models --ollama-model qwen2.5:3b --ollama-model nemotron-3-nano:4b --extended
+```
+
+The extended report uses schema 2 and separates mismatch categories, local
+daemon-reported load/evaluation durations, and system-wide memory snapshots.
+These snapshots are not peak model RAM or VRAM. The six-case default remains
+schema 1. Any failed or mismatched case still makes the CLI exit nonzero.
+No raw model response is included; no automatic provider/model routing change.
+
 See the [NVIDIA/Nemotron engineering audit](docs/nvidia-model-audit.md) for
 hardware, licensing, trial terms, and the isolated, opt-in hosted Ultra
 evaluation command. The hosted trial is not a runtime backend, does not read

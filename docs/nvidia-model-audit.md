@@ -154,6 +154,26 @@ fact selection, source grounding and structured-output cases, capture
 resource usage, and distinguish cold-load latency from warm inference
 before considering model routing changes.
 
+### Extended local comparison
+
+Append `--extended` to the original `audit-models` command to run 12 cases
+per confirmed model: the original six plus three Portuguese literal
+source/fact/missing-information checks and three strict JSON extraction checks.
+JSON permits whitespace and key order, but rejects duplicate fields,
+non-finite numbers, wrong types, extra/missing fields and wrong values.
+Literal mismatches remain failures even if the expected word appears.
+No response text is included. The aggregate still fails on any mismatch.
+
+Schema 2 adds optional Ollama-reported durations (ns) and token counts,
+plus best-effort OS-wide memory snapshots before/after each synthetic case.
+Missing or invalid provider metrics are unknown, not zero. Memory snapshots
+are not peak memory, per-process memory or VRAM and may reflect unrelated
+processes or host rather than container limits. All runs still request
+unload after each case; this is not a warm-throughput benchmark.
+The disposable CPU Nano CI checks transport and accounting, and publishes
+the separate strict quality outcome; green transport is not model approval.
+No additional model is downloaded by the audit command.
+
 Hosted: only after personally reviewing and accepting current trial terms,
 verifying that the NVIDIA account is eligible and is not set up for any paid
 usage, and generating a trial API key in the NVIDIA console, set
