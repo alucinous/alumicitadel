@@ -16,11 +16,15 @@ function reset() {
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
   $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
   $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
-  $("workspace").hidden=true;$("login").hidden=false;$("logout").hidden=true;
+  $("workspace").hidden=true;$("sectionNav").hidden=true;$("login").hidden=false;
+  $("welcomeSteps").replaceChildren();$("welcomeSummary").textContent="";
+  $("welcomeSteps").hidden=false;$("welcomeToggle").setAttribute("aria-expanded","true");$("welcomeToggle").textContent="Hide guide";
+  $("parentTask").replaceChildren();$("draftManager").replaceChildren();$("draftRevision").textContent="";$("draftFormTitle").textContent="New agent";$("draftId").readOnly=false;$("draftRemove").hidden=true;
+  for(const id of ["metricPending","metricActive","metricCompleted","metricFailed"])$(id).textContent="0";$("logout").hidden=true;
   $("identity").textContent="Disconnected";$("token").value="";$("description").value="";
   $("permission").value="research";$("filter").value="";
   for(const id of ["tasklist","detail","actions","orgList","budgetContent","recipient"])$(id).replaceChildren();
-  $("taskState").hidden=true;notice("");
+  $("taskState").hidden=true;$("taskState").textContent="";notice("");$("token").focus();
 }
 async function exclusive(fn) {
   if(busy)return;busy=true;
@@ -31,13 +35,43 @@ async function exclusive(fn) {
 $("loginForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
   token=$("token").value.trim();
   try{session=await api("/session");}catch(e){token="";$("token").value="";throw e;}
-  $("token").value="";$("login").hidden=true;$("workspace").hidden=false;$("logout").hidden=false;
+  $("token").value="";$("login").hidden=true;$("workspace").hidden=false;$("sectionNav").hidden=false;$("logout").hidden=false;
   $("identity").textContent=session.id+" · "+session.kind;
-  await refresh();
-  if(allowed("org.edit")){await loadDraft();await loadPresets();$("draftPanel").hidden=false;$("editorNav").hidden=false;}
+  try{
+    await refresh();
+    if(allowed("org.edit")){await loadDraft();await loadPresets();$("draftPanel").hidden=false;$("editorNav").hidden=false;}
+    renderGuide();$("welcome").focus();
+  }catch(error){reset();throw error;}
   notice("Connected.");
 });});
 $("logout").addEventListener("click",reset);
+function renderGuide(){
+  const steps=$("welcomeSteps");steps.replaceChildren();
+  $("welcomeSummary").textContent=session.kind==="human"?
+    "Human reviewer · independently review and manage permitted configuration.":
+    "Agent session · follow your assigned responsibilities. Other roles must use their own tokens.";
+  function step(title,description,target){
+    const li=element("li"), link=element("a",title);link.href="#"+target;
+    li.append(link,element("p",description));steps.append(li);
+  }
+  if(allowed("task.submit")&&!$("submitPanel").hidden)
+    step("Delegate a task","Choose a direct report, enter a shared permission and a synthetic description. The task waits for independent approval.","submitPanel");
+  if(session.kind==="human"&&allowed("task.approve"))
+    step("Review pending tasks","Inspect the description and reject or approve explicitly. Approval does not execute the task.","tasks");
+  if(session.kind==="agent"&&allowed("task.execute"))
+    step("Execute an approved task","Select a task assigned to you after reviewer approval; inspect the result. Never execute model output as code.","tasks");
+  if(allowed("org.edit"))
+    step("Configure an organization","Choose a preset or edit the draft, save and export. Activate only in a new workspace.","draftPanel");
+  if(allowed("mail.read")||allowed("mail.send"))
+    step("Read or send messages","Use your permitted direct reporting contacts. Acknowledge messages after reading.","mailPanel");
+  if(allowed("monitor.read")||allowed("history.read"))
+    step("Inspect operational activity","Review host resource measurements and security/task events; model-server resources are excluded.","monitorPanel");
+  if(!steps.children.length)step("Inspect visible tasks","Your role only has the operations granted by the host.","tasks");
+}
+$("welcomeToggle").addEventListener("click",()=>{
+  const hide=!$("welcomeSteps").hidden;$("welcomeSteps").hidden=hide;
+  $("welcomeToggle").setAttribute("aria-expanded",String(!hide));$("welcomeToggle").textContent=hide?"Show guide":"Hide guide";
+});
 $("refresh").addEventListener("click",()=>exclusive(refresh));
 $("filter").addEventListener("change",renderRows);
 function badge(state){const e=element("span",state,"pill");e.dataset.state=state;return e;}
@@ -63,8 +97,9 @@ function renderOrg(){
   for(const a of agents){const row=element("div",undefined,"orgrow");const info=element("div",a.role);info.append(element("small"," · "+a.id));row.append(info,element("small",a.manager?"Reports to "+a.manager:"Root"));list.append(row);}
   const children=agents.filter(a=>a.manager===session.id);
   $("submitPanel").hidden=!allowed("task.submit")||!children.length;
-  $("recipient").replaceChildren();
+  const previousRecipient=$("recipient").value;$("recipient").replaceChildren();
   children.forEach(a=>{const option=element("option",a.role+" ("+a.id+")");option.value=a.id;$("recipient").append(option);});
+  if(children.some(a=>a.id===previousRecipient))$("recipient").value=previousRecipient;
   const parent=$("parentTask"), old=parent.value;parent.replaceChildren();
   const independent=element("option","Independent task");independent.value="";parent.append(independent);
   for(const task of rows.filter(t=>t.recipient===session.id&&["approved","completed"].includes(t.state))){

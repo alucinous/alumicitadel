@@ -8,21 +8,27 @@
 <script src="/dashboard.js" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav aria-label="Dashboard sections"><a class="active" href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
-<main>
+<main id="mainContent" tabindex="-1">
 <header><div><div class="eyebrow">CONTROL PANEL</div><h1>Operations</h1></div><div class="session"><span id="identity">Disconnected</span><button id="logout" class="secondary" hidden>Disconnect</button></div></header>
 <section id="login" class="panel login">
   <h2>Connect your session</h2>
-  <p>Enter a session token issued by the trusted local host. Use your own role-specific token.</p>
+  <p>Enter your role-specific session token from the private terminal that started the host. Tokens are not saved in this browser.</p>
+  <details class="login-help"><summary>First time here?</summary><ol><li>Create a new workspace with <code>python -m alumicitadel init WORKSPACE</code>, or use an existing dedicated workspace. Start it with <code>python -m alumicitadel serve WORKSPACE</code>.</li><li>Keep the terminal open; it displays separate agent and human reviewer sessions.</li><li>Connect as one role at a time. Disconnect before switching roles. No session token should be shared.</li></ol></details>
   <form id="loginForm"><label for="token">Session token</label><div class="inline"><input type="password" id="token" autocomplete="off" required maxlength="128"><button type="submit">Connect</button></div></form>
 </section>
 <p id="status" class="status" role="status" aria-live="polite"></p>
 <div id="workspace" hidden>
-  <section id="tasks">
+  <section id="welcome" class="panel welcome" aria-labelledby="welcomeTitle" tabindex="-1">
+    <div class="sectionhead"><div><h2 id="welcomeTitle">Getting started</h2><p id="welcomeSummary"></p></div><button type="button" id="welcomeToggle" class="secondary" aria-expanded="true" aria-controls="welcomeSteps">Hide guide</button></div>
+    <ol id="welcomeSteps" class="guide-steps"></ol>
+  </section>
+  <section id="tasks" tabindex="-1">
     <div class="sectionhead"><div><h2>Task queue</h2><p>Up to 100 recent tasks visible to your session.</p></div><button id="refresh" class="secondary">Refresh</button></div>
     <div class="metrics">
       <article><span>Pending review</span><strong id="metricPending">0</strong></article>
@@ -34,7 +40,7 @@
       <section class="panel queue"><div class="sectionhead"><h3>Tasks</h3><label class="filter">Filter <select id="filter"><option value="">All states</option><option>pending</option><option>approved</option><option>running</option><option>completed</option><option>failed</option><option>rejected</option></select></label></div><div id="tasklist" class="tasklist"></div></section>
       <section class="panel details"><div class="sectionhead"><h3>Task detail</h3><span id="taskState" class="pill" hidden></span></div><div id="detail">Select a task to inspect its description and result.</div><div id="actions" class="actions"></div></section>
     </div>
-    <section class="panel" id="submitPanel" hidden><h3>Delegate a task</h3><form id="submitForm"><div class="formgrid"><label>Recipient<select id="recipient" required></select></label><label>Permission<input id="permission" required value="research" maxlength="128"></label></div><label>Linked parent task (optional)<select id="parentTask"><option value="">Independent task</option></select></label><label>Description<textarea id="description" rows="3" maxlength="16384" required></textarea></label><button type="submit">Submit for approval</button></form></section>
+    <section class="panel" id="submitPanel" tabindex="-1" hidden><h3>Delegate a task</h3><form id="submitForm"><div class="formgrid"><label>Recipient<select id="recipient" required></select></label><label>Permission<input id="permission" required value="research" maxlength="128"></label></div><label>Linked parent task (optional)<select id="parentTask"><option value="">Independent task</option></select></label><label>Description<textarea id="description" rows="3" maxlength="16384" required></textarea></label><button type="submit">Submit for approval</button></form></section>
   </section>
   <div class="bottomgrid">
     <section id="organization" class="panel"><h3>Organization</h3><div id="orgList" class="orglist"></div></section>
@@ -54,7 +60,7 @@
     <h3>Operational history</h3><p>Most recent task and security events; old task timestamps may be unavailable.</p>
     <div id="eventList" class="eventlist"></div>
   </section>
-  <section id="draftPanel" class="panel editorpanel" hidden>
+  <section id="draftPanel" class="panel editorpanel" tabindex="-1" hidden>
     <div class="sectionhead"><div><h3>Organization draft</h3><p>Drafts do not modify the active organization or session permissions.</p></div><span id="draftRevision" class="pill"></span></div>
     <div class="inline"><select id="presetSelect" aria-label="Organization preset"></select><button type="button" id="presetLoad" class="secondary">Load into draft</button></div>
     <div class="taskgrid editorgrid">
@@ -65,7 +71,12 @@
       </form>
     </div>
     <div class="actions"><button id="draftSave" type="button">Save validated draft</button><button id="draftReload" type="button" class="secondary">Reload saved draft</button><button id="draftExport" type="button" class="secondary">Export JSON</button></div>
-    <p>To activate an exported configuration, start a new dedicated database with <code>--organization</code>.</p>
+    <details class="setup-help"><summary>Activate this configuration in a new workspace</summary>
+      <ol><li>Save the validated draft, then export its JSON.</li><li>In a private terminal, use the path to your exported file and a new directory:</li></ol>
+      <pre><code>python -m alumicitadel init new-workspace --organization organization-draft.json
+python -m alumicitadel serve new-workspace</code></pre>
+      <p>Use the new host's tokens. This does not copy tasks, memory, session tokens, or databases from the active workspace.</p>
+    </details>
   </section>
 </div>
 <footer>AlumiCitadel · Experimental runtime · Do not expose this service publicly.</footer>

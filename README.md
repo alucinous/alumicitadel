@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**0.1.0a1 experimental alpha — not production-ready.** See the [GitHub releases](https://github.com/alucinous/alumicitadel/releases) for published artifacts. Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** The [published 0.1.0a1 alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) has been preserved; main now targets the next development preview (`0.1.0a2.dev0`). Python 3.11+; no third-party runtime dependencies.
 
 ## Quick start
 
@@ -23,6 +23,23 @@ python -m alumicitadel.demo --ollama qwen2.5:3b
 ```
 
 The operator validation command produces a sanitized report with synthetic inputs; optional service checks are explicit. The adapter targets only `http://127.0.0.1:11434/api/generate`. Start Ollama and install the model separately. This smoke test requires a working local Ollama service; offline regression tests use a synthetic loopback HTTP server; separate live-service CI verified real CPU inference.
+
+## Offline installation (development preview)
+
+Download a trusted wheel and its matching SHA256SUMS.txt from the release or
+the selected preview CI artifact. From this checkout, run the standalone
+installer with explicit paths (the example uses the published alpha):
+
+```bash
+python tools/install.py --wheel alumicitadel-0.1.0a1-py3-none-any.whl --checksums SHA256SUMS.txt --destination citadel-install --template corporation
+```
+
+The installer verifies the wheel digest, creates a new virtual environment,
+installs without network dependency resolution, runs synthetic validation and
+initializes a new workspace. It does not start services, overwrite data,
+download models or modify system Python. The JSON receipt contains launch
+arguments. Only use checksums obtained from a trusted source: hashes establish
+integrity, not publisher authenticity. See [operator guide](docs/operator-guide.md).
 
 ## Guided setup
 
@@ -49,9 +66,9 @@ Start the sample host from a private interactive terminal, using a dedicated loc
 python -m alumicitadel.host --db citadel-demo.sqlite3
 ```
 
-Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, bounded resource samples and operational history. Agents can send/acknowledge direct messages and attach independently reviewed follow-ups to eligible parent tasks. Independent reviewers can load presets, add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. Use a new dedicated database to activate a configuration: `python -m alumicitadel.host --db custom.sqlite3 --organization organization-draft.json`. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
+Open http://127.0.0.1:8765/ and connect with a role-specific token shown in the private terminal. The lead submits tasks, the reviewer approves them, and the worker executes them. The dashboard lists visible tasks, results, organization, reviewer-only model budget, resource metrics, bounded resource samples and operational history. Agents can send/acknowledge direct messages and attach independently reviewed follow-ups to eligible parent tasks. Independent reviewers can load presets, add, edit, reassign or remove agents in a validated organization draft and export JSON. Drafts do not mutate the active runtime. In the development preview, create a separate workspace with `python -m alumicitadel init new-workspace --organization organization-draft.json` and then `python -m alumicitadel serve new-workspace`. For the published alpha, use the dedicated host database option documented in its operator guide. Sessions expire after one hour or when the host restarts. Never share or commit them. The default backend is the offline mock.
 
-Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53043645931) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53043254726) passed; Windows Docker validation remains pending.
+Three [inactive n8n workflow examples](integrations/n8n/README.md) exercise the same API. The [live integration CI](https://github.com/alucinous/alumicitadel/actions/runs/53079627602) verified real Ollama CPU inference, an approved public HTTPS capture, and n8n 3.7.9 workflow import and supervised execution in a disposable Linux same-network-namespace instance. Local operator setup remains separately unvalidated. The [Linux CI browser and Docker integration smoke](https://github.com/alucinous/alumicitadel/actions/runs/53079627634) passed; Windows Docker validation remains pending.
 
 ## Features
 
@@ -115,7 +132,7 @@ See [runtime operational notes](docs/runtime.md) before deploying and the [relea
 - Extend Docker validation to Windows and design production isolation before introducing untrusted workers or plugins.
 - Validate and expand the opt-in research capture, improve provenance and evidence review.
 - Expand browser coverage, expand n8n deployment validation, and improve the draft editor and operator onboarding.
-- Prepare an installable preview release with usage guides and contribution examples.
+- Validate preview installation and onboarding on additional operator machines; prepare an explicitly reviewed Beta and later registry publication.
 
 ## Português
 

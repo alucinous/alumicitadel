@@ -14,12 +14,14 @@ from .presets import catalog, get_preset, preset_names
 from .host import main as host_main
 from .validation import validate_operator
 
-def initialize(path, preset):
+def initialize(path, preset=None, *, organization=None):
     path = Path(path)
-    org = get_preset(preset)
+    if organization is not None and preset is not None:
+        raise ValueError("Choose a preset or a configuration")
+    org = validate_host_organization(load_organization(organization)) if organization is not None else get_preset(preset or "custom")
     path.mkdir(mode=0o700, parents=False, exist_ok=False)
     export_organization(org, path/"organization.json")
-    return {"workspace": str(path), "preset": preset, "agents": len(org.agents),
+    return {"workspace": str(path), "preset": None if organization is not None else (preset or "custom"), "agents": len(org.agents),
             "database_created": False}
 
 def diagnose(path=None, model=None, *, n8n_check=False):
@@ -52,7 +54,10 @@ def main(argv=None):
     commands = p.add_subparsers(dest="command", required=True)
     commands.add_parser("templates",help="List bundled generic organization presets")
     init = commands.add_parser("init",help="Create a new local workspace without starting services")
-    init.add_argument("workspace",type=Path); init.add_argument("--template",choices=preset_names(),default="custom")
+    init.add_argument("workspace",type=Path)
+    init_source = init.add_mutually_exclusive_group()
+    init_source.add_argument("--template",choices=preset_names())
+    init_source.add_argument("--organization",type=Path,help="Import validated draft JSON into a new workspace; no database is copied")
     doctor = commands.add_parser("doctor",help="Read-only diagnostic; optional local Ollama inventory")
     doctor.add_argument("--workspace",type=Path); doctor.add_argument("--ollama-model"); doctor.add_argument("--n8n-check",action="store_true")
     validate = commands.add_parser("validate",help="Synthetic local smoke checks; external service checks strictly opt-in")
@@ -74,7 +79,7 @@ def main(argv=None):
         if args.command=="templates":
             result = [{k:v for k,v in row.items() if k!="organization"} for row in catalog()]
         elif args.command=="init":
-            result = initialize(args.workspace,args.template)
+            result = initialize(args.workspace,args.template,organization=args.organization)
         elif args.command=="doctor":
             result = diagnose(args.workspace,args.ollama_model,n8n_check=args.n8n_check)
         elif args.command=="validate":
