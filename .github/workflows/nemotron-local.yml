@@ -1,0 +1,31 @@
+name: Nemotron local CPU smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/nemotron-local.yml"
+      - "tools/live_nemotron_smoke.py"
+permissions:
+  contents: read
+jobs:
+  nano:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare CPU-only disposable Ollama and exact local tag
+        run: |
+          docker pull ollama/ollama:latest
+          docker image inspect --format '{{.Id}}' ollama/ollama:latest
+          docker run -d --name citadel-nemotron -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          for i in {1..30}; do if curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null; then break; fi; sleep 2; done
+          curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null
+          docker exec citadel-nemotron ollama pull nemotron-3-nano:4b
+          docker exec citadel-nemotron ollama --version
+          docker exec citadel-nemotron ollama list
+      - run: python -m tools.live_nemotron_smoke
+      - if: always()
+        run: docker rm -f citadel-nemotron || true

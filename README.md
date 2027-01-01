@@ -35,6 +35,17 @@ policy checks from model output checks, reports timing and accounted/reported
 token totals, and does not include prompts, answers or credentials.
 See [evaluation guide](docs/evaluation.md) for scope and limitations.
 
+For an explicit bilingual comparison of two separately installed local models:
+
+```bash
+python -m alumicitadel audit-models --ollama-model qwen2.5:3b --ollama-model nemotron-3-nano:4b
+```
+
+See the [NVIDIA/Nemotron engineering audit](docs/nvidia-model-audit.md) for
+hardware, licensing, trial terms, and the isolated, opt-in hosted Ultra
+evaluation command. The hosted trial is not a runtime backend, does not read
+organization data, and is not enabled by default. No model weights are bundled.
+
 ## Offline installation (development preview)
 
 Download a trusted wheel and its matching SHA256SUMS.txt from the release or

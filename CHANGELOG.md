@@ -8,6 +8,8 @@
 
 - Add a disposable offline governance evaluation command and explicitly requested local-model checks; report policy outcomes, timing and token accounting separately without including prompts or results. Verify in independent installed-wheel CI.
 
+- Add explicit bounded bilingual local-model evaluation, reject cloud-tagged Ollama aliases and incomplete final answers, document NVIDIA model/license/hardware review, and add isolated single-request hosted Ultra trial validation (manual opt-in only).
+
 ## 0.1.0b1 — experimental Beta (GitHub prerelease)
 
 - Accept bounded, unreflected query strings only on the static dashboard entry GET; preserve exact matching for assets and API routes.

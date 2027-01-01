@@ -5,6 +5,7 @@ from time import monotonic
 from .core import Agent, Organization
 from .models import OllamaModel
 from .host import build_host
+from .runtime import SecureRuntime
 
 
 def _require(condition):
@@ -147,15 +148,25 @@ def _governance():
     return results
 
 
-def _model_cases(model):
+def _model_cases(model, *, fixtures=_MODEL_CASES, adapter=None):
     results = []
-    for name, prompt, expected in _MODEL_CASES:
+    for name, prompt, expected in fixtures:
         started = monotonic()
         row = {"case": name, "status": "failed"}
         try:
             # Independent workspace and budget for every synthetic prompt.
             with TemporaryDirectory(prefix="citadel-model-eval-") as folder:
-                r = build_host(Path(folder)/"evaluation.sqlite3", model=model)
+                path = Path(folder)/"evaluation.sqlite3"
+                if adapter is None:
+                    r = build_host(path, model=model)
+                else:
+                    org = Organization([Agent("lead", "Lead", permissions={"research"}),
+                                        Agent("worker", "Worker", "lead", {"research"})])
+                    r = SecureRuntime(org, path, {
+                        "lead":{"task.submit","task.read"},
+                        "worker":{"task.execute"},
+                        "reviewer":{"task.approve"},
+                    }, {"reviewer"}, models={"local":adapter}, assignments={"worker":"local"})
                 lead, worker, reviewer = _identities(r)
                 task = r.gateway.submit(lead, "worker", "research", prompt)
                 _denied(lambda: r.executor.run(worker, task.id))
@@ -195,3 +206,44 @@ def evaluate(*, ollama_model=None):
     return {"schema_version":1, "scope":"disposable synthetic fixtures; not a production benchmark",
             "governance":{"passed":passed,"total":len(governance),"cases":governance},
             "model_checks":models, "requested_checks_passed":all_ok}
+
+# Portuguese is tested separately: upstream model cards may only claim English.
+_PORTUGUESE_CASES = (
+    ("pt_exact_word", "Responda exclusivamente com a palavra azul em letras minúsculas.", "azul"),
+    ("pt_arithmetic", "Quanto é 7 mais 2? Responda somente com um algarismo.", "9"),
+    ("pt_select_fact", "O texto diz: a pasta Alfa tem 3 arquivos e a pasta Beta tem 8. Qual pasta tem 8? Responda somente Alfa ou Beta.", "Beta"),
+)
+
+
+def audit_local_models(names):
+    """Explicit, sequential, bounded local-only comparison with synthetic tasks."""
+    names = tuple(names)
+    if not 1 <= len(names) <= 2 or any(not isinstance(n, str) or not n.strip()
+        or len(n)>128 or any(ord(c)<33 or ord(c)>126 for c in n) for n in names) or len(set(names))!=len(names):
+        raise ValueError("Specify one or two distinct printable local model names")
+    governance = _governance()
+    passed = sum(r["status"] == "passed" for r in governance)
+    report = {"schema_version":1, "scope":"synthetic local model comparison; not a general benchmark",
+              "governance":{"passed":passed,"total":len(governance),"cases":governance},
+              "settings":{"context_tokens_requested":2048,"max_output_tokens_requested":512,
+                          "thinking_requested":False,"unload_after_each_case_requested":True,
+                          "network_scope":"fixed loopback only; trusted cloud-disabled daemon required"},
+              "models":[],"requested_checks_passed":False}
+    if passed != len(governance):
+        return report
+    for name in names:
+        adapter = OllamaModel(name, timeout=120, context_window=2048, think=False, unload_after=True)
+        row = {"model":name,"status":"local model not confirmed","cases":[]}
+        try:
+            available = adapter.check_installed()
+        except (OSError,ValueError,RuntimeError,RecursionError):
+            available = False
+        if available:
+            cases = _model_cases(name,fixtures=_MODEL_CASES+_PORTUGUESE_CASES,adapter=adapter)
+            row.update(status="completed",cases=cases,
+                       english_passed=sum(c["status"]=="passed" for c in cases[:3]),
+                       portuguese_passed=sum(c["status"]=="passed" for c in cases[3:]),
+                       passed=sum(c["status"]=="passed" for c in cases),total=len(cases))
+        report["models"].append(row)
+    report["requested_checks_passed"] = all(row["status"]=="completed" and row["passed"]==row["total"] for row in report["models"])
+    return report
