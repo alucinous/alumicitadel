@@ -29,11 +29,16 @@ class TaskStore:
         db.execute("INSERT INTO task_events(task_id,actor,action,created_utc) VALUES (?,?,?,?)",
                    (event.task_id,event.actor,event.action,datetime.now(timezone.utc).isoformat()))
 
-    def save(self, task, event, expected_revision=None):
+    def save(self, task, event, expected_revision=None, *, before_save=None):
         if event.task_id != task.id:
             raise ValueError("Event does not match task")
         body = json.dumps(asdict(task))
         with closing(sqlite3.connect(self.path)) as db, db:
+            if before_save is not None:
+                if event.action!="start" or expected_revision is None:
+                    raise ValueError("Start callback requires a persisted transition")
+                db.execute("BEGIN IMMEDIATE")
+                before_save(db)
             if expected_revision is None:
                 db.execute("INSERT INTO tasks VALUES (?, ?, 0)", (task.id, body))
                 revision = 0

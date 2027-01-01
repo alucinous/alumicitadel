@@ -14,13 +14,16 @@ on:
       - "tests/test_evidence_ledger.py"
       - "alumicitadel/learning.py"
       - "tests/test_learning.py"
+      - "alumicitadel/learning_use.py"
+      - "alumicitadel/execution.py"
+      - "alumicitadel/task_store.py"
+      - "alumicitadel/tasks.py"
+      - "tests/test_learning_use.py"
       - "alumicitadel/runtime.py"
       - "alumicitadel/models.py"
       - "tests/test_ollama_transport.py"
       - "alumicitadel/local_api.py"
       - "alumicitadel/budget.py"
-      - "alumicitadel/tasks.py"
-      - "alumicitadel/task_store.py"
       - "pyproject.toml"
 permissions:
   contents: read
