@@ -77,7 +77,7 @@ class SemanticRetriever:
         # Drop whitespace-only previews (a record may start with long whitespace).
         candidates = [(i, owner, body, preview(body)) for i, owner, body in rows]
         candidates = [item for item in candidates if item[3].strip()]
-        result = {"method": "dense cosine" if mode == "semantic" else "reciprocal rank fusion (dense + lexical)",
+        result = {"method": "dense cosine" if mode == "semantic" else "weighted cosine (85% dense + 15% lexical)",
                   "mode": mode, "embedding_model": self.embedder.model,
                   "candidate_count": len(candidates), "candidate_limit": CANDIDATE_LIMIT,
                   "preview_bytes": PREVIEW_BYTES, "results": [],
@@ -106,10 +106,12 @@ class SemanticRetriever:
         scores = dict(dense)
         if mode == "hybrid":
             lexical = rank_texts(query, ((i,p) for i,_,_,p in candidates), limit=CANDIDATE_LIMIT)
-            combined = {i:1/(60+rank) for rank,(i,_) in enumerate(dense,1)}
-            for rank,item in enumerate(lexical,1):
-                combined[item["id"]] += 1/(60+rank)
-            ranked = sorted(combined.items(), key=lambda item:-item[1])
+            # Equal-weight rank fusion can reward generic word overlap so
+            # strongly that an excellent semantic match with zero shared words
+            # disappears. Combine cosine magnitudes, favoring meaning.
+            lexical_scores = {item["id"]:item["score"] for item in lexical}
+            ranked = sorted(((i,.85*score+.15*lexical_scores.get(i,0.0))
+                             for i,score in dense),key=lambda item:-item[1])
         else:
             ranked = dense
         visible = {i:(owner,body,p) for i,owner,body,p in candidates}

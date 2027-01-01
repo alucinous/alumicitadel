@@ -1,7 +1,7 @@
 # Experimental semantic memory (schema 3)
 
 Semantic retrieval finds similar meaning using dense embeddings; hybrid retrieval
-combines dense and sparse lexical ranks using reciprocal rank fusion (k=60).
+combines dense and sparse lexical cosine scores (85% dense, 15% lexical).
 Neither proves truth or guarantees that a top result is relevant. The default
 lexical search remains fully offline without Ollama.
 
@@ -42,7 +42,7 @@ lexical search remains fully offline without Ollama.
 - One bounded batch per search, with up to 13 inputs and fixed loopback
   `/api/embed`. Exact installed tag must be unique and non-remote. Query limit:
   512 characters; result limit: 1–10; vector dimensions: 1–4096.
-- Dense cosine scores range from −1 to 1; hybrid scores are RRF scores, not
+- Dense cosine scores range from −1 to 1; hybrid scores are weighted cosine scores, not
   probabilities. All rankings can contain low-relevance results; human review
   remains mandatory before using retrieved information as evidence.
 - Vectors exist only in process memory during search: no permanent index,
@@ -68,7 +68,7 @@ From this development source folder in PowerShell after explicitly installing th
 python -m tools.live_embedding_smoke --ollama-model bge-m3:567m
 ```
 
-The test creates a disposable database of synthetic records, measures three
+The test creates a disposable database of synthetic records, measures three original and two additional
 Portuguese/cross-language queries against lexical, dense and hybrid modes,
 checks isolation, budget, restart persistence and requires semantic top-1
 and hybrid top-3 on every case. It reports aggregate counts and timings, not
@@ -81,3 +81,6 @@ Sources: [Ollama embeddings API](https://docs.ollama.com/api/embed),
 [Ollama BGE-M3 tags](https://ollama.com/library/bge-m3/tags),
 [BAAI BGE-M3 model card (MIT, multilingual)](https://huggingface.co/BAAI/bge-m3).
 The embedding weights are not distributed with AlumiCitadel.
+
+### Initial evaluation finding
+The first real CPU run ([evidence](https://github.com/alucinous/alumicitadel/actions/runs/53155924105)) passed all three dense top-1 cases, isolation and persistence, but equal-weight rank fusion passed only two of three hybrid top-3 cases. We changed the fusion to favor dense cosine, retaining the original queries and adding two new paraphrases. The acceptance gate remains strict.

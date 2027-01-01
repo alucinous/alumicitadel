@@ -81,6 +81,21 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(result["mode"],"hybrid")
         self.assertEqual(len(result["results"]),10)
 
+    def test_hybrid_does_not_bury_strong_synonym_match(self):
+        self.r.memory.write(self.h,None,"eletricidade")
+        for i in range(5):
+            self.r.memory.write(self.h,"worker","Reduzir consumo energético " + str(i))
+        result=self.r.semantic_search(self.w,"Reduzir consumo energético",3,"hybrid")
+        self.assertEqual(result["results"][0]["text"],"eletricidade")
+        self.assertAlmostEqual(result["results"][0]["score"],.85)
+
+    def test_hybrid_lexical_signal_breaks_dense_tie(self):
+        self.r.memory.write(self.h,None,"eletricidade iluminação")
+        self.r.memory.write(self.h,None,"eletricidade aparelhos")
+        result=self.r.semantic_search(self.w,"iluminação",2,"hybrid")
+        self.assertEqual(result["results"][0]["text"],"eletricidade iluminação")
+        self.assertEqual(result["results"][0]["semantic_score"],1)
+
     def test_denied_before_embeddings(self):
         self.seed()
         for token in (self.o,self.l,self.h,"invalid"):

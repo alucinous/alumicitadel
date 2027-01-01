@@ -19,6 +19,8 @@ QUERIES = (
     ("Como reduzir a conta de energia em casa?",0),
     ("Cuidados com vegetais cultivados no jardim",1),
     ("How can I recover lost computer files?",2),
+    ("Quais são os cuidados para cultivar verduras?",1),
+    ("Which sports activities should be scheduled for a team?",4),
 )
 
 
