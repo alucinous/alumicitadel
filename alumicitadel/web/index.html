@@ -11,7 +11,7 @@
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main id="mainContent" tabindex="-1">
@@ -46,6 +46,31 @@
       <div id="runningList" class="tasklist"></div>
     </section>
     <section class="panel" id="submitPanel" tabindex="-1" hidden><h3>Delegate a task</h3><form id="submitForm"><div class="formgrid"><label>Recipient<select id="recipient" required></select></label><label>Permission<input id="permission" required value="research" maxlength="128"></label></div><label>Linked parent task (optional)<select id="parentTask"><option value="">Independent task</option></select></label><label>Description<textarea id="description" rows="3" maxlength="16384" required></textarea></label><button type="submit">Submit for approval</button></form></section>
+  </section>
+  <section id="plansPanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="plansTitle">
+    <div class="sectionhead"><div><h2 id="plansTitle">Supervised plans</h2><p>Independent plan review and individual task approval. Dependencies must be completed before a step is submitted.</p></div><button type="button" id="plansRefresh" class="secondary">Refresh plans</button></div>
+    <div class="taskgrid">
+      <div><h3>Recent plans</h3><div id="plansList" class="tasklist"></div></div>
+      <div><h3 id="planDetailHeading" tabindex="-1">Plan detail</h3><div id="planDetail">Select a plan.</div></div>
+    </div>
+    <div id="planCreateArea" hidden>
+      <h3>Create a manual plan</h3>
+      <form id="manualPlanForm">
+        <label>Objective<textarea id="manualObjective" rows="2" maxlength="512" required></textarea></label>
+        <div id="manualSteps"></div>
+        <div class="actions"><button type="button" id="addPlanStep" class="secondary">Add step</button><button type="submit">Submit plan for review</button></div>
+      </form>
+      <div id="aiPlanArea" hidden>
+        <h3>Request an AI plan</h3><p>The planning task will require separate human approval. Import a valid proposal explicitly after completion; no task is created from model output automatically.</p>
+        <form id="aiPlanForm">
+          <label>Objective<textarea id="aiObjective" rows="2" maxlength="512" required></textarea></label>
+          <label>Planning agent<select id="planningAgent" required></select></label>
+          <fieldset><legend>Allowed assignments (choose up to 16)</legend><div id="planChoices" class="plan-choices"></div></fieldset>
+          <button type="submit">Request planning task</button>
+        </form>
+      </div>
+      <p id="planOptionNote"></p>
+    </div>
   </section>
   <div class="bottomgrid">
     <section id="organization" class="panel" tabindex="-1" aria-labelledby="organizationTitle"><h2 id="organizationTitle">Organization</h2><div id="orgList" class="orglist"></div></section>
@@ -84,7 +109,7 @@
     <div class="taskgrid editorgrid">
       <div><div id="draftList" class="orglist"></div><button id="draftNew" class="secondary" type="button">Add agent</button></div>
       <form id="draftAgentForm"><h3 tabindex="-1" id="draftFormTitle">New agent</h3><div class="formgrid"><label>Agent ID<input id="draftId" required maxlength="64" pattern="[A-Za-z0-9_-]+"></label><label>Role<input id="draftRole" required maxlength="128"></label></div>
-        <label>Reports to<select id="draftManager"></select></label><label>Permissions (comma separated)<input id="draftPermissions" maxlength="4096" placeholder="research, message, memory.read"></label>
+        <label>Reports to<select id="draftManager"></select></label><label>Permissions (comma separated)<input id="draftPermissions" maxlength="4096" placeholder="research, message, memory.read, plan.manage"></label>
         <div class="actions"><button type="submit">Apply to draft</button><button type="button" id="draftRemove" class="danger" hidden>Remove agent</button></div>
       </form>
     </div>

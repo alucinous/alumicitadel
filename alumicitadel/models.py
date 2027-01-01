@@ -83,6 +83,13 @@ class OllamaModel:
         return self.generate_with_usage(prompt).text
 
     def generate_with_usage(self, prompt):
+        return self._generate_with_usage(prompt)
+
+    def generate_plan_with_usage(self, prompt):
+        """Request constrained JSON for an explicitly approved planning task."""
+        return self._generate_with_usage(prompt, structured_plan=True)
+
+    def _generate_with_usage(self, prompt, *, structured_plan=False):
         # Most recent successful request only; never carry metrics across failures.
         self.last_metrics = None
         if not isinstance(prompt, str) or not 1 <= len(prompt) <= 16384:
@@ -91,6 +98,17 @@ class OllamaModel:
             raise RuntimeError("Local model inventory did not confirm an unambiguous non-remote entry")
         payload = {"model": self.model, "prompt": prompt, "stream": False,
                    "options": {"num_predict": 512}}
+        if structured_plan:
+            # Fixed host-owned schema, never supplied by an agent or model.
+            # The importer still validates the exact per-request allowlist,
+            # graph, size, and permissions independently.
+            payload["format"]={"type":"object","additionalProperties":False,
+                "required":["steps"],"properties":{"steps":{"type":"array","minItems":1,"maxItems":3,
+                    "items":{"type":"object","additionalProperties":False,
+                        "required":["id","assignment","description","depends_on"],
+                        "properties":{"id":{"type":"string"},"assignment":{"type":"string","enum":["A"+str(i) for i in range(1,17)]},
+                            "description":{"type":"string"},"depends_on":{"type":"array","items":{"type":"string"}}}}}}}
+            payload["options"]["temperature"]=0
         if self.context_window is not None:
             payload["options"]["num_ctx"] = self.context_window
         if self.think is not None:

@@ -16,6 +16,7 @@ import urllib.error
 
 from tools.dashboard_accessibility import DOM_CHECKS, verify_accessibility
 from alumicitadel.host import build_host
+from alumicitadel.core import Agent,Organization
 from alumicitadel.local_api import create_server
 
 def main():
@@ -72,7 +73,9 @@ def main():
         def key(value):
             request(prefix+"/actions",{"actions":[{"type":"key","id":"keyboard","actions":[{"type":"keyDown","value":value},{"type":"keyUp","value":value}]}]})
         with tempfile.TemporaryDirectory() as folder:
-            r=build_host(Path(folder)/"browser.sqlite3")
+            common={"research","message","memory.read","skill.word_count","skill.verify_evidence","skill.fetch_source","plan.propose"}
+            org=Organization([Agent("lead","Team lead",permissions=common|{"plan.manage"}),Agent("worker","Analyst","lead",common)])
+            r=build_host(Path(folder)/"browser.sqlite3",organization=org)
             sessions={"lead":r.provisioner.issue_agent("lead"),"worker":r.provisioner.issue_agent("worker"),
                       "reviewer":r.provisioner.issue_human("reviewer")}
             r.memory.write(sessions["reviewer"],"worker","Synthetic cafe record")
@@ -201,6 +204,41 @@ def main():
                         offenders=js("return [...document.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,width:Math.round(e.getBoundingClientRect().width)}))")
                         print("Overflow diagnostics:",json.dumps(offenders))
                         raise
+                    # Real browser manual plan flow: distinct sessions, two approval layers,
+                    # and a dependency becomes ready only after the preceding task completes.
+                    switch("lead")
+                    check("!document.querySelector('#plansPanel').hidden && !document.querySelector('#planCreateArea').hidden")
+                    js("document.querySelector('#manualObjective').value='Synthetic supervised plan';const select=document.querySelector('.plan-assignment');select.value=[...select.options].find(o=>o.textContent==='worker · research').value;document.querySelector('.plan-step-description').value='First synthetic step';document.querySelector('#addPlanStep').click();const rows=document.querySelectorAll('#manualSteps fieldset');const s=rows[1].querySelector('select');s.value=[...s.options].find(o=>o.textContent==='worker · research').value;rows[1].querySelector('.plan-step-description').value='Second synthetic step';rows[1].querySelector('.plan-step-deps').value='step1';document.querySelector('#manualPlanForm').requestSubmit()")
+                    check("document.querySelector('#planDetail').textContent.includes('Synthetic supervised plan') && document.querySelector('#planDetail').textContent.includes('not_submitted')")
+                    switch("reviewer")
+                    check("!document.querySelector('#plansPanel').hidden && document.querySelector('#planCreateArea').hidden")
+                    js("document.querySelector('#plansList button').click()")
+                    check("document.querySelector('#planDetail').textContent.includes('Approve plan')")
+                    button("Approve plan")
+                    check("document.querySelector('#planDetail').textContent.includes('Reviewer: reviewer')")
+                    switch("lead")
+                    js("document.querySelector('#plansList button').click()")
+                    check("document.querySelector('#planDetail').textContent.includes('Submit step step1') && !document.querySelector('#planDetail').textContent.includes('Submit step step2')")
+                    button("Submit step step1")
+                    check("document.querySelector('#planDetail').textContent.includes('Inspect task step1') && !document.querySelector('#planDetail').textContent.includes('Submit step step2')")
+                    switch("reviewer")
+                    js("document.querySelector('#plansList button').click()")
+                    check("document.querySelector('#planDetail').textContent.includes('Inspect task step1')")
+                    button("Inspect task step1")
+                    check("document.querySelector('#taskState').textContent==='pending'")
+                    button("Approve")
+                    check("document.querySelector('#taskState').textContent==='approved'")
+                    switch("worker")
+                    check("document.querySelector('#plansPanel').hidden && document.querySelector('#planDetail').textContent==='Select a plan.'")
+                    js("document.querySelector('#tasklist .taskrow').click()")
+                    check("document.querySelector('#taskState').textContent==='approved'")
+                    button("Execute")
+                    check("document.querySelector('#taskState').textContent==='completed'")
+                    switch("lead")
+                    js("document.querySelector('#plansList button').click()")
+                    check("document.querySelector('#planDetail').textContent.includes('Submit step step2')")
+                    audit()
+                    switch("reviewer")
                     # An interrupted execution is created by the trusted synthetic fixture;
                     # the reviewer discovers and recovers it using the actual browser.
                     crashed=r.gateway.submit(sessions["lead"],"worker","research","Interrupted synthetic task")
@@ -222,7 +260,7 @@ def main():
                     r.gateway._sessions.revoke(sessions["reviewer"])
                     button("Refresh")
                     check("!document.querySelector('#login').hidden && document.querySelector('#orgList').children.length===0 && document.querySelector('#draftList').children.length===0 && localStorage.length===0 && sessionStorage.length===0")
-                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing, profile export, keyboard skip link, preset loading, messages and monitor history passed.")
+                    print("Real browser: independent submit, review, execute, result, safe text and responsive layout, draft editing, profile export, keyboard skip link, preset loading, messages monitor history and supervised plan dependencies passed.")
                 finally:
                     server.shutdown()
                     thread.join(5)

@@ -58,6 +58,8 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
         ops={"task.read","org.read"}
         if any(child.manager==a.id for child in org.agents.values()):
             ops.add("task.submit")
+            if "plan.manage" in a.permissions:
+                ops.update({"plan.manage","plan.read"})
         if a.manager is not None:
             ops.add("task.execute")
             assignments[a.id]="ollama:"+overrides[a.id] if a.id in overrides else "local"
@@ -71,7 +73,7 @@ def build_host(database, *, model=None, docker_image=None, organization=None, re
             if semantic_embedder is not None and a.manager is not None and "memory.semantic" in a.permissions:
                 ops.add("memory.semantic")
         grants[a.id]=ops
-    grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read"}
+    grants["reviewer"]={"task.approve","task.reject","task.recover","task.read","org.read","org.edit","budget.read","memory.write","monitor.read","history.read","plan.read","plan.review"}
     return SecureRuntime(org,database,grants,{"reviewer"},models=models,
                          assignments=assignments,budget=budget,agent_limits=agent_limits,skills=builtin_skills(fetcher),draft_editor=True,task_routes=task_routes,min_available_ram_mib=resource_minimum,semantic_embedder=semantic_embedder)
 

@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let token = "", session = null, rows = [], agents = [], selected = null, busy = false;
 let draft=null, draftAgent=null, draftDirty=false, presets=[];
+let selectedPlan=null,planOptions=null,stepCounter=0;
 let epoch=0, sessionDeadline=0, expiryTimer=null, requests=new AbortController();
 function notice(text, error=false) { $("status").textContent=text; $("status").classList.toggle("error",error); }
 function element(tag,text,cls) {const e=document.createElement(tag); if(text!==undefined)e.textContent=text; if(cls)e.className=cls; return e;}
@@ -28,6 +29,9 @@ function reset(message="",focus=true) {
   token="";session=null;rows=[];agents=[];selected=null;draft=null;draftAgent=null;draftDirty=false;presets=[];busy=false;
   $("mailPanel").hidden=true;$("mailNav").hidden=true;$("mailList").replaceChildren();$("mailForm").reset();$("mailRecipient").replaceChildren();$("presetSelect").replaceChildren();$("sampleList").replaceChildren();
   $("memoryPanel").hidden=true;$("memoryNav").hidden=true;$("memorySearchForm").reset();$("memoryModeLabel").hidden=true;$("memoryMode").disabled=true;$("memoryMatches").replaceChildren();
+  selectedPlan=null;planOptions=null;stepCounter=0;$("plansPanel").hidden=true;$("plansNav").hidden=true;
+  $("planCreateArea").hidden=true;$("aiPlanArea").hidden=true;$("plansList").replaceChildren();$("planDetail").textContent="Select a plan.";
+  $("manualPlanForm").reset();$("aiPlanForm").reset();$("manualSteps").replaceChildren();$("planningAgent").replaceChildren();$("planChoices").replaceChildren();$("planOptionNote").textContent="";
   $("comparisonForm").hidden=true;$("comparisonResult").replaceChildren();$("compareFirst").replaceChildren();$("compareSecond").replaceChildren();
   $("monitorPanel").hidden=true;$("monitorNav").hidden=true;$("resourceMetrics").replaceChildren();$("eventList").replaceChildren();
   $("draftPanel").hidden=true;$("editorNav").hidden=true;$("draftList").replaceChildren();$("draftAgentForm").reset();
@@ -86,6 +90,7 @@ function renderGuide(){
     step("Review pending tasks","Inspect the description and reject or approve explicitly. Approval does not execute the task.","tasks");
   if(session.kind==="agent"&&allowed("task.execute"))
     step("Execute an approved task","Select a task assigned to you after reviewer approval; inspect the result. Never execute model output as code.","tasks");
+  if(allowed("plan.read"))step("Review supervised plans",session.kind==="human"?"Inspect and independently review plans; task approvals remain separate.":"Draft a plan or request an approved AI proposal. Submit individual steps only when dependencies are complete.","plansPanel");
   if(allowed("org.edit"))
     step("Configure an organization","Choose a preset or edit the draft, save and export. Activate only in a new workspace.","draftPanel");
   if(allowed("mail.read")||allowed("mail.send"))
@@ -159,6 +164,7 @@ async function refresh(){
   $("memoryModeLabel").hidden=!allowed("memory.semantic");$("memoryMode").disabled=!allowed("memory.semantic");
   if(!memoryEnabled)$("memoryMatches").replaceChildren();
   await refreshMail();
+  await refreshPlans();
   await refreshMonitor();
   const running=await refreshRunning();
   if(selected&&(rows.some(t=>t.id===selected)||running.some(t=>t.id===selected))){await showTask(selected);}else{selected=null;$("detail").textContent="Select a task to inspect its description and result.";$("actions").replaceChildren();$("taskState").hidden=true;}
@@ -441,4 +447,117 @@ $("comparisonForm").addEventListener("submit",e=>{e.preventDefault();exclusive(a
   const result=await api("/history/compare",{first_task_id:$("compareFirst").value,second_task_id:$("compareSecond").value});
   box.append(element("strong",result.exact_agreement?"Exact agreement":"Results differ"),
     element("p",result.first.agent+" / "+result.second.agent+" · human review required. Claims not verified."));
+});});
+
+
+function inputLabel(text,input){const label=element("label",text);label.append(input);return label;}
+function assignmentSelect(){
+  const select=document.createElement("select");select.required=true;select.className="plan-assignment";
+  for(const [i,pair] of planOptions.choices.entries()){
+    const opt=element("option",pair.recipient+" · "+pair.permission);opt.value=String(i);select.append(opt);
+  }
+  return select;
+}
+function addPlanStep(){
+  if(!planOptions?.choices.length)return;
+  if($("manualSteps").children.length>=planOptions.max_steps){notice("Maximum steps reached.",true);return;}
+  const n=++stepCounter, box=element("fieldset",undefined,"plan-step");
+  box.append(element("legend","Step "+n));
+  const id=document.createElement("input");id.className="plan-step-id";id.required=true;id.maxLength=32;id.pattern="[a-z][a-z0-9_-]{0,31}";id.value="step"+n;
+  const description=document.createElement("textarea");description.className="plan-step-description";description.required=true;description.maxLength=1200;description.rows=2;
+  const deps=document.createElement("input");deps.className="plan-step-deps";deps.maxLength=255;deps.placeholder="step1, step2";
+  const grid=element("div",undefined,"formgrid");grid.append(inputLabel("Step ID",id),inputLabel("Assignment",assignmentSelect()));
+  const remove=element("button","Remove step "+n,"secondary");remove.type="button";
+  remove.addEventListener("click",()=>{box.remove();if(!$("manualSteps").children.length)addPlanStep();});
+  box.append(grid,inputLabel("Task description",description),inputLabel("Prerequisite IDs (comma-separated)",deps),remove);
+  $("manualSteps").append(box);
+}
+$("addPlanStep").addEventListener("click",addPlanStep);
+function populatePlanForms(opts){
+  planOptions=opts;
+  $("planCreateArea").hidden=!opts.choices.length;
+  $("planOptionNote").textContent=opts.choices_truncated?"The dashboard lists the first 256 eligible assignments.":"";
+  $("manualSteps").replaceChildren();stepCounter=0;addPlanStep();
+  $("planningAgent").replaceChildren();$("planChoices").replaceChildren();
+  for(const id of opts.planners){const opt=element("option",id);opt.value=id;$("planningAgent").append(opt);}
+  $("aiPlanArea").hidden=!opts.planners.length;
+  for(const [i,pair] of opts.choices.entries()){
+    const check=document.createElement("input");check.type="checkbox";check.value=String(i);check.className="plan-choice";
+    $("planChoices").append(inputLabel(pair.recipient+" · "+pair.permission,check));
+  }
+}
+async function refreshPlans(){
+  const enabled=allowed("plan.read");$("plansPanel").hidden=!enabled;$("plansNav").hidden=!enabled;
+  if(!enabled)return;
+  if(allowed("plan.manage")&&!planOptions)populatePlanForms(await api("/plans/options"));
+  const plans=await api("/plans/list");
+  const list=$("plansList");list.replaceChildren();
+  if(!plans.length)list.append(element("p","No plans."));
+  for(const plan of plans){
+    const b=element("button",undefined,"taskrow"+(selectedPlan===plan.id?" selected":""));
+    b.type="button";b.dataset.planId=plan.id;b.setAttribute("aria-pressed",String(selectedPlan===plan.id));
+    const title=element("div",plan.objective_preview);title.append(element("small",plan.owner+" · "+plan.id.slice(0,8)));
+    b.append(title,badge(plan.state));b.addEventListener("click",()=>exclusive(()=>showPlan(plan.id,true)));list.append(b);
+  }
+  if(selectedPlan&&plans.some(p=>p.id===selectedPlan))await showPlan(selectedPlan);
+  else{selectedPlan=null;$("planDetail").textContent="Select a plan.";}
+}
+async function showPlan(id,focus=false){
+  const plan=await api("/plans/read",{plan_id:id});selectedPlan=id;
+  const detail=$("planDetail");detail.replaceChildren(element("p",plan.id),badge(plan.progress),
+    element("div","Objective","detail-label"),scrollRegion(plan.objective,"Plan objective"),
+    element("p","Owner: "+plan.owner+(plan.reviewer?" · Reviewer: "+plan.reviewer:"")));
+  for(const row of $("plansList").querySelectorAll("button")){const match=row.dataset.planId===id;row.setAttribute("aria-pressed",String(match));row.classList.toggle("selected",match);}
+  function action(label,fn){const b=element("button",label,"secondary");b.type="button";b.addEventListener("click",()=>exclusive(fn));return b;}
+  function taskLink(taskId,label){return action(label,()=>showTask(taskId,true));}
+  if(plan.source_task_id){
+    detail.append(element("p","Planning task: "+plan.source_state),taskLink(plan.source_task_id,"Inspect planning task"));
+    if(allowed("plan.manage")&&plan.state==="drafting"){
+      if(plan.source_state==="completed")detail.append(action("Import completed proposal",async()=>{await api("/plans/import",{plan_id:id});await refreshPlans();notice("Proposal imported for independent plan review.");}));
+      detail.append(action("Discard unimported proposal",async()=>{
+        if(!window.confirm("Discard the plan draft? The separate planning task is not cancelled."))return;
+        await api("/plans/discard",{plan_id:id});await refreshPlans();notice("Draft discarded.");
+      }));
+    }
+  }
+  if(plan.steps.length){
+    detail.append(element("h4","Steps"));
+    for(const step of plan.steps){
+      const article=element("article",undefined,"plan-step");
+      article.append(element("strong",step.id+" · "+step.recipient+" · "+step.permission),badge(step.state),
+        scrollRegion(step.description,"Step "+step.id+" description"),
+        element("p","Prerequisites: "+(step.depends_on.join(", ")||"none")));
+      if(step.task_id)article.append(taskLink(step.task_id,"Inspect task "+step.id));
+      if(allowed("plan.manage")&&step.ready)article.append(action("Submit step "+step.id,async()=>{
+        await api("/plans/submit-step",{plan_id:id,step_id:step.id});await refresh();notice("Step submitted for separate task approval.");
+      }));
+      detail.append(article);
+    }
+  }
+  if(allowed("plan.review")&&plan.state==="pending"){
+    const controls=element("div",undefined,"actions");
+    for(const [label,value] of [["Approve plan","approve"],["Reject plan","reject"]]){
+      controls.append(action(label,async()=>{await api("/plans/review",{plan_id:id,action:value});await refreshPlans();notice((value==="approve"?"Plan approved.":"Plan rejected.")+" No task has been automatically submitted.");}));
+    }
+    detail.append(controls);
+  }
+  if(plan.events.length){
+    detail.append(element("h4","Plan history"));
+    for(const event of plan.events)detail.append(element("p",event.actor+" · "+event.action+(event.step_id?" · "+event.step_id:"")));
+  }
+  if(focus)$("planDetailHeading").focus();
+}
+$("plansRefresh").addEventListener("click",()=>exclusive(refreshPlans));
+$("manualPlanForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const steps=[...$("manualSteps").children].map(box=>({
+    id:box.querySelector(".plan-step-id").value.trim(),...planOptions.choices[Number(box.querySelector(".plan-assignment").value)],
+    description:box.querySelector(".plan-step-description").value,depends_on:box.querySelector(".plan-step-deps").value.split(",").map(s=>s.trim()).filter(Boolean)}));
+  const plan=await api("/plans/create",{objective:$("manualObjective").value,steps});
+  selectedPlan=plan.id;$("manualPlanForm").reset();$("manualSteps").replaceChildren();stepCounter=0;addPlanStep();await refreshPlans();notice("Plan submitted for independent review.");
+});});
+$("aiPlanForm").addEventListener("submit",e=>{e.preventDefault();exclusive(async()=>{
+  const choices=[...$("planChoices").querySelectorAll(":checked")].map(c=>planOptions.choices[Number(c.value)]);
+  if(choices.length<1||choices.length>planOptions.max_choices)throw new Error("Choose one to "+planOptions.max_choices+" allowed assignments.");
+  const plan=await api("/plans/request",{objective:$("aiObjective").value,planner:$("planningAgent").value,choices});
+  selectedPlan=plan.id;$("aiPlanForm").reset();await refresh();notice("Planning task submitted for independent approval.");
 });});

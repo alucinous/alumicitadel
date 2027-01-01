@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev1 — unreleased development preview
+
+- Add opt-in supervised manual and model-proposed plans: bounded acyclic graphs, explicitly allowed direct-report assignments, independent plan review, separately approved planning inference and step tasks.
+- Persist plan identities, review, step-to-task links and events atomically in SQLite. Refuse duplicate or dependency-blocked submissions; no auto-execution, retry, fallback, or automatic result injection.
+- Add role-scoped dashboard controls, API validation, persistence/concurrency regression tests and bilingual synthetic local CPU planner acceptance. Preserve existing profiles, presets and published Beta 2.
+
 ## 0.1.0b3.dev0 — unreleased development preview
 
 - Introduce opt-in schema 3 local semantic/hybrid memory retrieval using bounded dense embeddings and semantic-weighted cosine fusion. Preserve lexical search and schema 1/2 compatibility. Require explicit agent permission and a matching profile-bound workspace.
