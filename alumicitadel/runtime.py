@@ -11,6 +11,7 @@ from .gateway import TaskGateway
 from .leases import ExecutionLeases
 from .learning import LearningJournal
 from .learning_use import LearningUse
+from .performance import Performance
 from .memory import Memory
 from .monitor import ResourceMonitor
 from .policy import Policy
@@ -41,7 +42,7 @@ class SecureRuntime:
             raise ValueError("Agent budget requires an assigned model")
         if task_routes:
             if models is None or any(agent not in organization.agents or
-                not isinstance(permission,str) or permission.startswith("learning.") or permission not in organization.agents[agent].permissions or
+                not isinstance(permission,str) or permission.startswith(("learning.","performance.")) or permission not in organization.agents[agent].permissions or
                 not organization.can_delegate(organization.agents[agent].manager,agent,permission)
                 for agent,permission in task_routes):
                 raise ValueError("Task routing requires a delegable permission")
@@ -68,6 +69,7 @@ class SecureRuntime:
         self.evidence_ledger = None
         self.learning = None
         self.learning_use = None
+        self.performance = None
         self._skills = skills
         self._skill_executors = frozenset(assignments or ())
         if models is not None:
@@ -79,6 +81,7 @@ class SecureRuntime:
             self.evidence_ledger = EvidenceLedger(self._task_store,self.gateway)
             self.learning = LearningJournal(self.evidence_ledger,self.gateway)
             self.learning_use = LearningUse(self.learning,executable_agents=assignments)
+            self.performance = Performance(self.learning_use)
             self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database),learning_use=self.learning_use)
             self.planning = Planning(self._task_store,self.gateway,executable_agents=assignments,
                                      skill_names=skills.names if skills is not None else ())

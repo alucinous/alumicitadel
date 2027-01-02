@@ -26,6 +26,10 @@ def create_server(runtime, port=0):
     if type(port) is not int or not 0 <= port <= 65535:
         raise ValueError("Invalid port")
     operations = {
+        "/performance/summary": ({},lambda t,d: runtime.performance.summary(t)),
+        "/performance/read": ({"task_id":_string},lambda t,d: runtime.performance.read(t,**d)),
+        "/performance/review": ({"task_id":_string,"expected_head":_owner,"scores":lambda x:x is None or isinstance(x,dict),"note":_string},lambda t,d: runtime.performance.review(t,**d)),
+        "/performance/compare": ({"first_task_id":_string,"second_task_id":_string},lambda t,d: runtime.performance.compare(t,**d)),
         "/learning/use/suggest": ({"task_id":_string},lambda t,d: runtime.learning_use.suggest(t,**d)),
         "/learning/use/request": ({"task_id":_string,"references":lambda x:isinstance(x,list)},lambda t,d: runtime.learning_use.request(t,**d)),
         "/learning/use/read": ({"task_id":_string},lambda t,d: runtime.learning_use.read(t,**d)),

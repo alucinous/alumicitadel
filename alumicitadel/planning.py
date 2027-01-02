@@ -15,7 +15,7 @@ MAX_CHOICES = 16
 MAX_DESCRIPTION_BYTES = 1200
 _ID = re.compile(r"[a-z][a-z0-9_-]{0,31}", re.ASCII)
 _UUID = re.compile(r"[a-f0-9]{32}", re.ASCII)
-_RESERVED = ("plan.", "task.", "org.", "memory.", "mail.", "budget.", "history.", "monitor.", "evidence.", "learning.")
+_RESERVED = ("plan.", "task.", "org.", "memory.", "mail.", "budget.", "history.", "monitor.", "evidence.", "learning.", "performance.")
 
 
 def _text(value, maximum):

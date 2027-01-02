@@ -74,7 +74,7 @@ def validate_profile(data, org):
             if not isinstance(mapping, dict) or not mapping or len(mapping) > 32:
                 raise ValueError("Invalid task route mapping")
             for permission, name in mapping.items():
-                if (not isinstance(permission, str) or permission.startswith(("skill.","learning."))
+                if (not isinstance(permission, str) or permission.startswith(("skill.","learning.","performance."))
                         or permission not in agent.permissions
                         or not org.can_delegate(agent.manager, agent_id, permission)
                         or not _local_model(name)):

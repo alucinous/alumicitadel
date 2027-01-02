@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev6 — unreleased development preview
+
+- Persist content-free declared adapter metadata and monotonic adapter duration alongside task-linked usage, without reassigning historical model labels. Separate reported tokens, conservative non-reported accounting, missing usage and task-wall elapsed time.
+- Add independent versioned human correctness/relevance/completeness rubric, withdrawal, snapshot invalidation, reviewer-only summaries, exact matched-input comparisons and bounded learning observations.
+- Recommend model labels for human routing review only when at least three distinct matching ordinary inputs show consistent rubric improvement with no lower correctness; never alter routing or run models automatically. Preserve existing presets, profiles and Beta 2.
+
 ## 0.1.0b3.dev5 — unreleased development preview
 
 - Add opt-in task-specific suggestions from current visible learning publications, bounded lexical matching, and immutable reference-use requests after independent task approval.

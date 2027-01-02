@@ -3,6 +3,8 @@ from threading import Lock, RLock
 from contextlib import contextmanager
 from .resources import memory_snapshot
 from .models import ModelResponse
+from .execution_metrics import describe_adapter
+from time import monotonic_ns
 
 class ModelRouter:
     def __init__(self, models, assignments, budget=8192, *, ledger=None, task_routes=None, min_available_ram_mib=None):
@@ -72,14 +74,16 @@ class ModelRouter:
             raise PermissionError("No assigned model")
         name = self._task_routes.get((agent_id,permission),self._assignments[agent_id])
         reserve = len(prompt.encode("utf-8")) + 512
+        model = self._models[name]
+        metadata=describe_adapter(model,self._min_available_ram_mib) if task_id is not None and self._ledger is not None else None
         if self._ledger is not None:
-            reservation = self._ledger.reserve(agent_id, name, reserve, task_id=task_id)
+            reservation = self._ledger.reserve(agent_id, name, reserve, task_id=task_id,execution_metadata=metadata)
         else:
             with self._lock:
                 if reserve > self._remaining:
                     raise RuntimeError("Budget exhausted")
                 self._remaining -= reserve
-        model = self._models[name]
+        started=monotonic_ns()
         try:
             method = getattr(model, "generate_plan_with_usage", None) if permission=="plan.propose" else None
             if method is None:
@@ -92,10 +96,10 @@ class ModelRouter:
                 raise ValueError("Invalid reported usage")
         except Exception:
             if self._ledger is not None:
-                self._ledger.settle(reservation, failed=True)
+                self._ledger.settle(reservation, failed=True,elapsed_ms=(monotonic_ns()-started)//1_000_000 if metadata is not None else None)
             raise
         if self._ledger is not None:
-            self._ledger.settle(reservation, actual)
+            self._ledger.settle(reservation, actual,elapsed_ms=(monotonic_ns()-started)//1_000_000 if metadata is not None else None)
         elif actual is not None:
             with self._lock:
                 self._remaining += reserve - actual

@@ -27,7 +27,7 @@ def main():
         lead=r.provisioner.issue_agent("leader")
         worker=r.provisioner.issue_agent("supervisor")
         reviewer=r.provisioner.issue_human("reviewer")
-        task=r.gateway.submit(lead,"supervisor","research","Reply with one short sentence about a tree.")
+        task=r.gateway.submit(lead,"supervisor","research","Reply with one short word about a tree.")
         try:r.executor.run(worker,task.id)
         except PermissionError:pass
         else:raise AssertionError("Unapproved execution succeeded")
@@ -45,7 +45,7 @@ def main():
         evidence=r.evidence_ledger.review(reviewer,evidence["record_id"],evidence["review_head"],"retain_reference","Synthetic fixture",[])
         lesson=r.learning.review(reviewer,lesson["proposal_id"],lesson["proposal_id"],"publish","Synthetic review",
                                   evidence["record_id"],evidence["review_head"])
-        follow=r.gateway.submit(lead,"supervisor","research","Reply with one short word about a tree.")
+        follow=r.gateway.submit(lead,"supervisor","research",task.description)
         r.gateway.transition(reviewer,follow.id,"approve")
         packet=r.learning_use.request(worker,follow.id,[{"entry_id":lesson["proposal_id"],"review_head":lesson["review_head"]}])
         before=r.budget.remaining
@@ -62,7 +62,22 @@ def main():
         second_usage=r.budget.summary()
         if len(second_usage)!=1 or second_usage[0][2]!=2 or second_usage[0][1]!="ollama:"+args.model or second_usage[0][4]<=usage[0][4]:
             raise AssertionError("Reviewed inference did not record usage")
+        # Exercise persistent historical metadata and the paired comparison with
+        # deliberately synthetic rubric labels; never claim real model accuracy.
+        for item in (task,follow):
+            sample=r.performance.read(reviewer,item.id)["task"]
+            if (sample["usage"]["metadata"]["label"]!=args.model
+                    or sample["usage"]["reported_tokens"]<=0 or sample["usage"]["adapter_elapsed_ms"] is None):
+                raise AssertionError("Historical execution metadata missing")
+            r.performance.review(reviewer,item.id,None,{"correctness":1,"relevance":1,"completeness":1},
+                                 "Synthetic rubric fixture only")
+        comparison=r.performance.compare(reviewer,task.id,follow.id)
+        if comparison["kind"]!="learning_context" or comparison["causal_effect_established"]:
+            raise AssertionError("Matched comparison contract failed")
+        summary=r.performance.summary(reviewer)
+        if len(summary["learning_comparisons"])!=1 or summary["routing_review_candidates"]:
+            raise AssertionError("Unexpected comparison summary")
         print(json.dumps({"model":args.model,"completed":True,"reported_tokens":usage[0][4],
                           "reviewed_learning_inference":True,"reviewed_learning_reported_tokens":sum(row[4] for row in second_usage)-usage[0][4],
-                          "profile_bound":True,"profile_schema":2,"budget_remaining":r.budget.remaining,"output_characters":len(output)}))
+                          "historical_performance_pair":True,"profile_bound":True,"profile_schema":2,"budget_remaining":r.budget.remaining,"output_characters":len(output)}))
 if __name__=="__main__":main()

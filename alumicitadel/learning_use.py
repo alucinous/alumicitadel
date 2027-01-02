@@ -69,7 +69,7 @@ class LearningUse:
         if row is None:
             raise PermissionError("Task unavailable")
         task=Task(**_parse(row[0]))
-        if task.id!=task_id or task.permission.startswith(("skill.","plan.","learning.","task.","org.","memory.","mail.","budget.","history.","monitor.","evidence.")):
+        if task.id!=task_id or task.permission.startswith(("skill.","plan.","learning.","task.","org.","memory.","mail.","budget.","history.","monitor.","evidence.","performance.")):
             raise ValueError("Learning application only supports ordinary model tasks")
         self._eligible(task.recipient)
         if not self.org.can_delegate(task.sender,task.recipient,task.permission):

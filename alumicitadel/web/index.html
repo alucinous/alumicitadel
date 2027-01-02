@@ -11,7 +11,7 @@
 <a class="skip-link" href="#mainContent">Skip to main content</a>
 <aside class="sidebar">
   <div class="brand"><span class="mark" aria-hidden="true">A</span><span>AlumiCitadel<small>Local operations</small></span></div>
-  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="learningNav" href="#learningPanel" hidden>Learning</a><a id="evidenceNav" href="#evidencePanel" hidden>Evidence</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a></nav>
+  <nav id="sectionNav" aria-label="Dashboard sections" hidden><a href="#welcome">Getting started</a><a href="#tasks">Tasks</a><a id="plansNav" href="#plansPanel" hidden>Plans</a><a id="skillsNav" href="#skillsPanel" hidden>Skills</a><a href="#organization">Organization</a><a href="#budget">Usage</a><a id="mailNav" href="#mailPanel" hidden>Messages</a><a id="memoryNav" href="#memoryPanel" hidden>Memory</a><a id="editorNav" href="#draftPanel" hidden>Editor</a><a id="learningNav" href="#learningPanel" hidden>Learning</a><a id="evidenceNav" href="#evidencePanel" hidden>Evidence</a><a id="monitorNav" href="#monitorPanel" hidden>Activity</a><a id="performanceNav" href="#performancePanel" hidden>Performance</a></nav>
   <div class="local"><span class="dot"></span> Loopback only <small>127.0.0.1</small></div>
 </aside>
 <main id="mainContent" tabindex="-1">
@@ -153,6 +153,28 @@
       <div class="formgrid"><label>First task<select id="compareFirst" required></select></label><label>Second task<select id="compareSecond" required></select></label></div>
       <button type="submit">Compare results</button>
       <div id="comparisonResult" aria-live="polite"></div>
+    </form>
+  </section>
+  <section id="performancePanel" class="panel editorpanel" hidden tabindex="-1" aria-labelledby="performanceTitle">
+    <div class="sectionhead"><div><h2 id="performanceTitle">Agent performance</h2><p>Recent verified task lifecycles, observed usage and independent human rubric scores. Model tags are declared labels, not weights digests.</p></div><button id="performanceRefresh" type="button" class="secondary">Refresh performance</button></div>
+    <div id="performanceSummary" aria-live="polite"><p>Load the most recent terminal tasks.</p></div>
+    <h3>Inspect and review a task</h3>
+    <form id="performanceInspectForm"><label>Terminal model task<select id="performanceTask" required><option value="">Load performance first</option></select></label><button type="submit">Inspect performance record</button></form>
+    <div id="performanceDetail" aria-live="polite"></div>
+    <form id="performanceReviewForm" hidden>
+      <h4>Human rubric · 0 not met, 1 partial, 2 met</h4>
+      <div class="formgrid">
+        <label>Correctness<select id="performanceCorrectness" required><option value="">Choose score</option><option value="0">0 · not met</option><option value="1">1 · partial</option><option value="2">2 · met</option></select></label>
+        <label>Relevance<select id="performanceRelevance" required><option value="">Choose score</option><option value="0">0 · not met</option><option value="1">1 · partial</option><option value="2">2 · met</option></select></label>
+        <label>Completeness<select id="performanceCompleteness" required><option value="">Choose score</option><option value="0">0 · not met</option><option value="1">1 · partial</option><option value="2">2 · met</option></select></label>
+      </div>
+      <label>Private review note<textarea id="performanceNote" rows="2" maxlength="1024" required></textarea></label>
+      <div class="actions"><button id="performanceSaveScore" type="submit">Record rubric score</button><button id="performanceWithdraw" type="button" class="secondary" hidden>Withdraw rubric score</button></div>
+    </form>
+    <form id="performancePairForm">
+      <h3>Matched-input comparison</h3><p>Choose identical independently completed root tasks. Learning comparisons require the same agent and adapter settings. Model comparisons require ordinary tasks, distinct Ollama labels and matching settings.</p>
+      <div class="formgrid"><label>First completed task<select id="performanceFirst" required><option value="">Load performance first</option></select></label><label>Second completed task<select id="performanceSecond" required><option value="">Load performance first</option></select></label></div>
+      <button type="submit">Compare performance records</button><div id="performancePairResult" aria-live="polite"></div>
     </form>
   </section>
   <section id="draftPanel" class="panel editorpanel" tabindex="-1" hidden aria-labelledby="draftPanelTitle">
