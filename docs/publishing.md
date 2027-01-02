@@ -1,7 +1,7 @@
 # Registry publishing preparation
 
 **No PyPI or TestPyPI publication has been made by this checklist.**
-The [experimental Beta 2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), [Beta 1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1) and [Alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) are on GitHub Releases. The Beta 3 candidate remains unreleased; see [the final gates](beta3-final-acceptance.md). No registry workflow is enabled and no account credentials are stored here.
+The [experimental Beta 3](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3), [Beta 2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), [Beta 1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1) and [Alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) are on GitHub Releases. Beta 3 was published from the exact accepted candidate; see [the final evidence](beta3-final-acceptance.md). No registry workflow is enabled and no account credentials are stored here.
 
 ## Validate the chosen release candidate
 

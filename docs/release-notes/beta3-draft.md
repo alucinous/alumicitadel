@@ -1,9 +1,6 @@
 # AlumiCitadel Beta 3 — draft release notes
 
-**Unreleased.** These notes describe development-preview functionality; they
-are not evidence of a published version or a production security audit.
-The final release must name the exact verified version, commit and build
-artifacts, with real CI results and outstanding operator gates.
+**Historical draft, superseded by the [published Beta 3 release notes](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3).** These preview notes are retained for traceability and are not an independent security audit.
 
 ## Highlights since Beta 2
 

@@ -98,11 +98,9 @@ operator and assistive-technology checks remain explicit release gates.
 - [ ] Review the [draft release notes](release-notes/beta3-draft.md) and retain
   exact test/CI results separately from claims of operator readiness.
 
-## Final Beta 3 candidate
+## Published Beta 3 evidence
 
-See [Beta 3 final acceptance](beta3-final-acceptance.md) for the exact-candidate
-CI requirements, independently observed Windows and manual accessibility gates,
-and explicit release manifest. None of these manual checks is implied by CI.
+[Beta 3](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3) was published on 2027-01-02 from exact commit `e8afcb816597f9df6eae8e2c227e34c0ba74ae82`. See [Beta 3 final acceptance](beta3-final-acceptance.md), [the explicit release manifest](../release/beta3.json), [release notes](../release/beta3-notes.md), and [successful publication workflow](https://github.com/alucinous/alumicitadel/actions/runs/53255808893). All six exact-candidate CI workflows passed; Windows service, recovery and manual accessibility acceptance came from separate operator observations, not assumed from CI. The tag and verified release assets remain unchanged.
 
 ## Publication
 
