@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/semantic-memory.yml"
+      - "pyproject.toml"
       - "alumicitadel/semantic.py"
       - "alumicitadel/memory.py"
       - "alumicitadel/models.py"

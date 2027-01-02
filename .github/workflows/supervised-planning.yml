@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/supervised-planning.yml"
+      - "pyproject.toml"
       - "alumicitadel/planning.py"
       - "alumicitadel/task_store.py"
       - "alumicitadel/runtime.py"

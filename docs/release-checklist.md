@@ -98,6 +98,12 @@ operator and assistive-technology checks remain explicit release gates.
 - [ ] Review the [draft release notes](release-notes/beta3-draft.md) and retain
   exact test/CI results separately from claims of operator readiness.
 
+## Final Beta 3 candidate
+
+See [Beta 3 final acceptance](beta3-final-acceptance.md) for the exact-candidate
+CI requirements, independently observed Windows and manual accessibility gates,
+and explicit release manifest. None of these manual checks is implied by CI.
+
 ## Publication
 
 Choose the preview version, create a matching Git tag and GitHub prerelease only after review, include known gaps and instructions, and attach only verified artifacts if desired. No claim of production security, verified facts, actual external adoption or sponsorship-program eligibility. Preserve real test evidence and avoid artificial engagement.
