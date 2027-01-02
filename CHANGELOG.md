@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.1.0b3 — unreleased experimental Beta 3 candidate
+## 0.1.0b3 — experimental Beta 3 (2027-01-02)
 
-- Freeze the candidate version after the eight development previews below. Maintain the published Beta 2 release until independent Windows and manual accessibility acceptance and exact-candidate CI/package verification pass.
-- Add an explicit gated GitHub prerelease workflow; no manifest, tag, release or registry publication until the acceptance decision.
+- Published [Beta 3](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3) as a GitHub prerelease after all six workflows passed for commit `e8afcb816597f9df6eae8e2c227e34c0ba74ae82`, and an independent Windows 11 / Python 3.12.10 operator reported successful offline, Ollama, Docker, n8n, role/restart, backup/restore, copy-only upgrade, keyboard, narrow/zoom and Narrator acceptance.
+- The [publication workflow](https://github.com/alucinous/alumicitadel/actions/runs/53255808893) independently reverified the selected artifact and published the exact wheel, source archive and checksum manifest. Previous releases remain unchanged. No registry publication or production certification.
 
 ## 0.1.0b3.dev8 — unreleased development preview
 

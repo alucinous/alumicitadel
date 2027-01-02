@@ -1,6 +1,16 @@
-# Beta 3 final acceptance (unreleased)
+# Beta 3 final acceptance and release evidence
 
-The selected version number is `0.1.0b3`, not yet a published release.
+[Beta 3 (0.1.0b3)](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3) was published on 2027-01-02 as an experimental GitHub prerelease.
+The immutable release tag points to `e8afcb816597f9df6eae8e2c227e34c0ba74ae82`. The [publication workflow](https://github.com/alucinous/alumicitadel/actions/runs/53255808893)
+verified all six exact-candidate workflows and the candidate distributions before
+publishing. The [release manifest](../release/beta3.json) records the separate
+operator-reported gates; [release notes](../release/beta3-notes.md) document
+the evidence and remaining limits. The automatic local report leaves manual
+fields not tested by design; those fields are supported by distinct operator
+observations. Earlier releases remain unchanged.
+
+The procedure below records the gate used for this release, not instructions to
+re-publish the existing version or replace any existing tags/assets.
 The preceding 0.1.0b3.dev8 main commit
 [527b2162d300a492a03be3d17c6dd026e5e88b4c](https://github.com/alucinous/alumicitadel/commit/527b2162d300a492a03be3d17c6dd026e5e88b4c)
 passed all six push workflows: [tests](https://github.com/alucinous/alumicitadel/actions/runs/53234566719),
@@ -48,12 +58,12 @@ navigation, zoom/narrow viewport and an actual screen reader using the
 documented acceptance checklist. Hosted CI is not a substitute for these
 manual gates. Do not publish on a failure or not-tested status.
 
-## Explicit prerelease publication (blocked until acceptance)
+## Historical explicit prerelease publication gate
 
 The dedicated workflow `.github/workflows/publish-beta3.yml` triggers only
 on a main push changing `release/beta3.json`. This file and the final notes
-`release/beta3-notes.md` are deliberately absent at candidate preparation.
-After real acceptance, review and commit them separately. The manifest must
+`release/beta3-notes.md` were deliberately absent at candidate preparation.
+After actual acceptance they were reviewed and committed separately. The manifest must
 contain version, exact main target, all six successful workflow run IDs
 (keys tests, browser, live, package, semantic, planning), the exact artifact
 ID/digest, and explicit operator gate observations:
@@ -62,7 +72,7 @@ ID/digest, and explicit operator gate observations:
   backup_recovery, upgrade_copy.
 - acceptance.accessibility: keyboard, narrow_zoom, screen_reader.
 
-Every listed status must be the string "passed", based on actual evidence,
+Every listed status was required to be the string "passed", based on actual evidence,
 not an assumed result. The workflow validates declared gates and exact CI
 and artifact identity, not the truth of human observations. It re-verifies
 the candidate distributions and report, compares target version, requires
@@ -72,5 +82,5 @@ not a PyPI release. Do not change the published Beta 2 or claim production
 readiness, independent certification or sponsorship eligibility.
 
 The gate cannot be bypassed by treating a healthy CI as operator or manual
-accessibility acceptance. No release manifest is created until these checks
-are completed.
+accessibility acceptance. The release manifest was created only after these checks were completed. The
+publication workflow refuses to overwrite the existing release or inconsistent tag.

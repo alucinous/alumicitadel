@@ -1,9 +1,9 @@
-# Beta 3 operational preparation (unreleased)
+# Beta 3 operational preparation and upgrade
 
 This is an internal engineering review and candidate checklist, not an
 independent security certification or a completed production deployment.
 The published [Beta 2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2)
-remains unchanged. Upgrade only trusted local experimental workspaces.
+remains unchanged. [Beta 3](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3) is now published as an experimental prerelease; these procedures describe the verified copy-only upgrade and historical preparation. Upgrade only trusted local experimental workspaces.
 
 ## Copy-only upgrade
 

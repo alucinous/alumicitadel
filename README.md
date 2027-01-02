@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3` (unreleased Beta 3 candidate; [acceptance and publication gates](docs/beta3-final-acceptance.md)). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download Beta 3 (0.1.0b3)](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b3) — published January 2, 2027 after exact-candidate CI and independent Windows operator acceptance. Previous [Beta 2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), [Beta 1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b1), and [Alpha](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1) remain available. Python 3.11+; no third-party runtime dependencies. See [acceptance and publication evidence](docs/beta3-final-acceptance.md). Use release assets for the exact verified build, rather than rebuilding from the evolving main branch.
 
 **New experimental features:** [supervised manual and AI planning](docs/planning.md) with immutable dependency graphs, separate approvals and durable step links; and [optional local semantic and hybrid memory retrieval](docs/semantic-memory.md) with scoped records, local-only Ollama, and shared resource accounting. Existing lexical search stays available.
 
