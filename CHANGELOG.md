@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0b3 — unreleased experimental Beta 3 candidate
+
+- Freeze the candidate version after the eight development previews below. Maintain the published Beta 2 release until independent Windows and manual accessibility acceptance and exact-candidate CI/package verification pass.
+- Add an explicit gated GitHub prerelease workflow; no manifest, tag, release or registry publication until the acceptance decision.
+
 ## 0.1.0b3.dev8 — unreleased development preview
 
 - Add an explicit offline, copy-only `prepare-upgrade` command that checks the original organization, profile and budget binding, requires a closed stopped workspace, copies SQLite without modifying the original, retains unresolved states, and initializes additive schemas only on the new destination. Partial preparations are marked and refused by the CLI host.

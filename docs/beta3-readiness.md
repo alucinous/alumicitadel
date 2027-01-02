@@ -124,3 +124,6 @@ reproducibility guarantee. The evaluation metadata records the test settings.
 
 See [operational resilience](resilience.md), [operator acceptance](operator-acceptance.md),
 [security policy](../SECURITY.md), and [release checklist](release-checklist.md).
+
+The final version-numbered candidate and publication gate are described in
+[Beta 3 final acceptance](beta3-final-acceptance.md).
