@@ -1,0 +1,32 @@
+{
+  "version": "0.1.0b3",
+  "target": "e8afcb816597f9df6eae8e2c227e34c0ba74ae82",
+  "runs": {
+    "tests": 53253085427,
+    "browser": 53253085404,
+    "live": 53253085419,
+    "package": 53253085454,
+    "semantic": 53253085506,
+    "planning": 53253085407
+  },
+  "artifact": {
+    "id": 18447403382,
+    "digest": "sha256:bea393cb710bdec92c81465582dbf41bada1427bff24b8af69aa3ab663adf46e"
+  },
+  "acceptance": {
+    "windows": {
+      "offline": "passed",
+      "ollama": "passed",
+      "docker": "passed",
+      "n8n": "passed",
+      "role_restart": "passed",
+      "backup_recovery": "passed",
+      "upgrade_copy": "passed"
+    },
+    "accessibility": {
+      "keyboard": "passed",
+      "narrow_zoom": "passed",
+      "screen_reader": "passed"
+    }
+  }
+}
