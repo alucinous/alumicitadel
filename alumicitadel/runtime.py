@@ -74,7 +74,8 @@ class SecureRuntime:
         self._skill_executors = frozenset(assignments or ())
         if models is not None:
             self.budget = BudgetLedger(database, budget, agent_limits=agent_limits)
-            router = ModelRouter(models, assignments, budget, ledger=self.budget,task_routes=task_routes,min_available_ram_mib=min_available_ram_mib)
+            leases = ExecutionLeases(database)
+            router = ModelRouter(models, assignments, budget, ledger=self.budget,task_routes=task_routes,min_available_ram_mib=min_available_ram_mib,leases=leases)
             self._router = router
             if semantic_embedder is not None:
                 self._semantic = SemanticRetriever(semantic_embedder,router,self.budget)
@@ -82,7 +83,7 @@ class SecureRuntime:
             self.learning = LearningJournal(self.evidence_ledger,self.gateway)
             self.learning_use = LearningUse(self.learning,executable_agents=assignments)
             self.performance = Performance(self.learning_use)
-            self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=ExecutionLeases(database),learning_use=self.learning_use)
+            self.executor = Executor(manager, self.gateway, sessions, router, skills=skills, leases=leases,learning_use=self.learning_use)
             self.planning = Planning(self._task_store,self.gateway,executable_agents=assignments,
                                      skill_names=skills.names if skills is not None else ())
 
@@ -121,7 +122,7 @@ class SecureRuntime:
         self.gateway._require(principal, "budget.read")
         if principal.kind != "human" or principal.id not in self.gateway._approvers or self.budget is None:
             self.gateway._deny(principal.id, "budget_read_denied")
-        return {"remaining":self.budget.remaining,"usage":self.budget.summary(),"agent_limits":self.budget.agent_status(),"recovery":self.budget.recovery_status()}
+        return self.budget.snapshot()
 
     def routing_status(self, token):
         self._human_operation(token,"budget.read")

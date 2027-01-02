@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0b3.dev7 — unreleased development preview
+
+- Share the low-memory model slot across cooperating runtimes on one resolved database, including semantic embedding calls. Preserve nonblocking refusal, no retry, and the existing per-task and CLI workspace leases.
+- Atomically retain and close any still-open task reservation on terminal execution failure; never refund uncertain usage or change unlinked reservations. Read budget totals/caps/recovery from one SQLite snapshot, as well as database and operational counter reads.
+- Add the offline `resilience-check` acceptance command: ten fixed scenarios with bounded concurrency, duplicate refusal, estimated budget contention, persistent mail/memory, supervised plans, hostile proposal rejection, process interruption and snapshot recovery. No network calls, operator data or live model inference. Preserve released Beta 2, profiles and API response shapes.
+
 ## 0.1.0b3.dev6 — unreleased development preview
 
 - Persist content-free declared adapter metadata and monotonic adapter duration alongside task-linked usage, without reassigning historical model labels. Separate reported tokens, conservative non-reported accounting, missing usage and task-wall elapsed time.

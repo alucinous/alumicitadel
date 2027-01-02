@@ -180,3 +180,11 @@ Persistent task mode holds task bodies in SQLite rather than duplicating them
 indefinitely in the process; the in-process event cache is limited to 1,000.
 The on-disk task/security history remains unbounded; monitor storage and
 archive workspaces intentionally. No production DoS protections are implied.
+
+## Bounded resilience acceptance
+
+Use [the offline resilience check](resilience.md) for disposable parallel task,
+message, plan and interruption scenarios. The low-memory model lease protects
+cooperating runtimes sharing the same resolved database; it does not schedule
+other databases or external model callers. The HTTP host remains serial.
+Unknown linked usage is retained on terminal failure or independent recovery.

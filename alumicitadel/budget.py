@@ -42,14 +42,22 @@ class BudgetLedger:
 
     def agent_status(self):
         with closing(sqlite3.connect(self._path)) as db:
-            return [{"agent":a,"limit":v,"remaining":max(0,v-self._agent_used(db,a))}
-                    for a,v in db.execute("SELECT agent,ceiling FROM model_agent_limits ORDER BY agent")]
+            db.execute("BEGIN")
+            return self._agent_status(db)
+
+    def _agent_status(self,db):
+        return [{"agent":a,"limit":v,"remaining":max(0,v-self._agent_used(db,a))}
+                for a,v in db.execute("SELECT agent,ceiling FROM model_agent_limits ORDER BY agent")]
 
     @property
     def remaining(self):
         with closing(sqlite3.connect(self._path)) as db:
-            limit = db.execute("SELECT ceiling FROM model_budget WHERE id=1").fetchone()[0]
-            return max(0, limit - self._used(db))
+            db.execute("BEGIN")
+            return self._remaining(db)
+
+    def _remaining(self,db):
+        limit = db.execute("SELECT ceiling FROM model_budget WHERE id=1").fetchone()[0]
+        return max(0, limit - self._used(db))
 
     def reserve(self, agent, model, amount, *, task_id=None, execution_metadata=None):
         if type(amount) is not int or not 1 <= amount <= 10**12:
@@ -91,13 +99,28 @@ class BudgetLedger:
     def recovery_status(self):
         """Count estimates without exposing task text or assuming old rows are orphaned."""
         with closing(sqlite3.connect(self._path)) as db:
-            opened,unlinked,interrupted=db.execute(
-                "SELECT COUNT(CASE WHEN state='reserved' THEN 1 END), "
-                "COUNT(CASE WHEN state='reserved' AND task_id IS NULL THEN 1 END), "
-                "COUNT(CASE WHEN state='interrupted' THEN 1 END) FROM model_usage").fetchone()
-            return {"open_reservations":opened,"unlinked_open_reservations":unlinked,"interrupted_estimates":interrupted}
+            return self._recovery_status(db)
+
+    @staticmethod
+    def _recovery_status(db):
+        opened,unlinked,interrupted=db.execute(
+            "SELECT COUNT(CASE WHEN state='reserved' THEN 1 END), "
+            "COUNT(CASE WHEN state='reserved' AND task_id IS NULL THEN 1 END), "
+            "COUNT(CASE WHEN state='interrupted' THEN 1 END) FROM model_usage").fetchone()
+        return {"open_reservations":opened,"unlinked_open_reservations":unlinked,"interrupted_estimates":interrupted}
 
     def summary(self):
         """Host-only accounting; never contains prompts, responses or tokens for authentication."""
         with closing(sqlite3.connect(self._path)) as db:
-            return db.execute("SELECT agent,model,COUNT(*),SUM(COALESCE(actual,reserved)),SUM(CASE WHEN actual IS NOT NULL THEN actual ELSE 0 END) FROM model_usage GROUP BY agent,model ORDER BY agent,model").fetchall()
+            return self._summary(db)
+
+    @staticmethod
+    def _summary(db):
+        return db.execute("SELECT agent,model,COUNT(*),SUM(COALESCE(actual,reserved)),SUM(CASE WHEN actual IS NOT NULL THEN actual ELSE 0 END) FROM model_usage GROUP BY agent,model ORDER BY agent,model").fetchall()
+
+    def snapshot(self):
+        """One SQLite read snapshot for remaining, totals, caps and recovery."""
+        with closing(sqlite3.connect(self._path)) as db:
+            db.execute("BEGIN")
+            return {"remaining":self._remaining(db),"usage":self._summary(db),
+                    "agent_limits":self._agent_status(db),"recovery":self._recovery_status(db)}

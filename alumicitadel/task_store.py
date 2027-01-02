@@ -50,9 +50,11 @@ class TaskStore:
                     raise RuntimeError("Task revision conflict")
             db.execute("INSERT INTO task_events(task_id, actor, action, created_utc) VALUES (?, ?, ?, ?)",
                        (event.task_id, event.actor, event.action, datetime.now(timezone.utc).isoformat()))
-            # Recovery and the linked conservative charge become durable together.
+            # Recovery or a terminal execution failure and any still-open linked
+            # conservative charge become durable together. A failed settlement
+            # must not strand a reservation on an unrecoverable terminal task.
             # Legacy unlinked reservations are deliberately left unchanged.
-            if event.action=="interrupted" and "task_id" in {row[1] for row in db.execute("PRAGMA table_info(model_usage)")}:
+            if event.action in ("interrupted","fail") and "task_id" in {row[1] for row in db.execute("PRAGMA table_info(model_usage)")}:
                 db.execute("UPDATE model_usage SET state='interrupted' WHERE task_id=? AND agent=? AND state='reserved' AND actual IS NULL",
                            (task.id,task.recipient))
         return revision

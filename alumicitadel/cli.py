@@ -70,6 +70,7 @@ def main(argv=None):
     validate.add_argument("--docker-check",action="store_true");validate.add_argument("--docker-image");validate.add_argument("--run-docker",action="store_true")
     evaluation = commands.add_parser("evaluate",help="Run disposable synthetic governance scenarios; optional local model smoke checks")
     evaluation.add_argument("--ollama-model",help="Explicit installed local model for three fixed synthetic checks")
+    commands.add_parser("resilience-check",help="Run fixed offline multi-agent operational acceptance in disposable databases")
     audit = commands.add_parser("audit-models",help="Compare one or two explicit installed Ollama models with bounded English and Portuguese synthetic checks")
     audit.add_argument("--ollama-model",action="append",required=True,help="Repeat at most twice; no model downloads")
     audit.add_argument("--extended",action="store_true",help="Add Portuguese grounding/strict JSON fixtures and advisory local telemetry")
@@ -103,6 +104,9 @@ def main(argv=None):
         elif args.command=="evaluate":
             from .evaluation import evaluate
             result=evaluate(ollama_model=args.ollama_model)
+        elif args.command=="resilience-check":
+            from .resilience import resilience_check
+            result=resilience_check()
         elif args.command=="audit-models":
             from .evaluation import audit_local_models
             result=audit_local_models(args.ollama_model,extended=args.extended)
@@ -125,7 +129,7 @@ def main(argv=None):
         else:
             result = snapshot_database(args.source,args.destination,expected_sha256=getattr(args,"sha256",None))
         print(json.dumps(result,indent=2))
-        if args.command in ("validate","evaluate","audit-models","nvidia-trial") and not result["requested_checks_passed"]:
+        if args.command in ("validate","evaluate","resilience-check","audit-models","nvidia-trial") and not result["requested_checks_passed"]:
             p.exit(1)
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         # No database contents, credentials or request bodies in diagnostic output.
