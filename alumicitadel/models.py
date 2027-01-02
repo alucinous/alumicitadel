@@ -28,7 +28,7 @@ class MockModel:
         return "Simulated response"
 
 class OllamaModel:
-    def __init__(self, model, timeout=30, *, port=11434, context_window=None, think=None, unload_after=False):
+    def __init__(self, model, timeout=30, *, port=11434, context_window=None, think=None, unload_after=False, deterministic=False):
         if not isinstance(model, str) or not model.strip() or len(model) > 128:
             raise ValueError("Invalid model")
         if type(timeout) is not int or not 1 <= timeout <= 120:
@@ -41,6 +41,9 @@ class OllamaModel:
             raise ValueError("Invalid thinking option")
         if type(unload_after) is not bool:
             raise ValueError("Invalid unload option")
+        if type(deterministic) is not bool:
+            raise ValueError("Invalid deterministic option")
+        self.deterministic = deterministic
         self.context_window = context_window
         self.think = think
         self.unload_after = unload_after
@@ -98,6 +101,10 @@ class OllamaModel:
             raise RuntimeError("Local model inventory did not confirm an unambiguous non-remote entry")
         payload = {"model": self.model, "prompt": prompt, "stream": False,
                    "options": {"num_predict": 512}}
+        if self.deterministic:
+            # Explicit trusted experiment setting; no guarantee of reproducibility
+            # across versions, devices or mutable model tags.
+            payload["options"].update(temperature=0,seed=42)
         if structured_plan:
             # Fixed host-owned schema, never supplied by an agent or model.
             # The importer still validates the exact per-request allowlist,
@@ -120,7 +127,7 @@ class OllamaModel:
             raise ValueError("Invalid model response")
         # The separate thinking field is never a task result. Empty or
         # explicitly truncated final answers must not become completed tasks.
-        if not data["response"].strip() or data.get("done_reason") == "length":
+        if not data["response"].strip() or data.get("done_reason") not in (None,"stop") or "error" in data:
             raise ValueError("Incomplete final model response")
         counts = (data.get("prompt_eval_count"), data.get("eval_count"))
         tokens = sum(counts) if all(type(x) is int and 0 <= x <= 10**8 for x in counts) else None

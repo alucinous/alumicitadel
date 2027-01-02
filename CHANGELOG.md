@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0b3.dev8 — unreleased development preview
+
+- Add an explicit offline, copy-only `prepare-upgrade` command that checks the original organization, profile and budget binding, requires a closed stopped workspace, copies SQLite without modifying the original, retains unresolved states, and initializes additive schemas only on the new destination. Partial preparations are marked and refused by the CLI host.
+- Add historical compatibility CI using the digest-pinned published Beta 2 wheel and the independently verified candidate, exercising unbound and schema 1/2 profile workspaces on Windows/Linux. Preserve the source installation and published release.
+- Harden local model final-response rejection (non-final stopping reasons and explicit errors) and add opt-in fixed sampling for trusted smoke fixtures, recorded in adapter settings fingerprints. Keep the default inference policy unchanged. Give real-browser session startup a bounded separate timeout and use the previously exercised Qwen CPU model for live text checks.
+- Document security review, performance limitations, copy-only rollback and outstanding release gates.
+
 ## 0.1.0b3.dev7 — unreleased development preview
 
 - Share the low-memory model slot across cooperating runtimes on one resolved database, including semantic embedding calls. Preserve nonblocking refusal, no retry, and the existing per-task and CLI workspace leases.

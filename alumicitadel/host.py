@@ -119,6 +119,8 @@ def main(argv=None):
     if not sys.stdout.isatty():
         p.error("Start in a private interactive terminal (session tokens are shown once)")
     with workspace_lease(args.db):
+        if (args.db.parent/"UPGRADE_INCOMPLETE").exists() or (args.db.parent/"UPGRADE_INCOMPLETE").is_symlink():
+            p.error("Workspace upgrade is incomplete; keep the original and prepare another copy")
         organization=load_organization(args.organization) if args.organization else None
         profile=load_profile(args.profile,organization) if args.profile else None
         runtime=build_host(args.db,model=args.ollama,docker_image=args.docker_image,organization=organization,research_urls=args.research_url,budget=args.budget if args.budget is not None else 8192,agent_limits=parse_agent_limits(args.agent_budget),model_overrides=parse_model_overrides(args.model_for),profile=profile)

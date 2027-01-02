@@ -6,7 +6,7 @@ Use synthetic, non-sensitive data in all experimental builds and private workspa
 
 ## Supported version and scope
 
-The published Alpha, published Beta 0.1.0b1, and subsequent development previews
+The published Alpha, published Beta 0.1.0b1 and 0.1.0b2, and subsequent development previews
 are experimental builds, not supported production deployments. Security fixes are applied to the current development branch.
 There is no security response SLA. Do not expose the loopback API publicly.
 
@@ -29,7 +29,8 @@ There is no security response SLA. Do not expose the loopback API publicly.
   coordinate through an exclusive cooperative lease; this is not a defense
   against malicious same-user processes or older/non-cooperating hosts.
   Back up before schema upgrades; never reuse older binaries on a migrated
-  workspace. Interrupted task estimates are retained; legacy unlinked
+  workspace. Use the [copy-only upgrade preparation](docs/beta3-readiness.md)
+  instead of modifying the original database. Interrupted task estimates are retained; legacy unlinked
   reservations are not refunded or automatically resolved.
 - Local Ollama inference is explicitly selected by the operator. Configure
   the Ollama server itself to disable cloud features if offline operation is

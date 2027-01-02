@@ -24,6 +24,9 @@ def describe_adapter(model, min_ram):
         settings={"context_window":model.context_window,"think":model.think,
                   "unload_after":model.unload_after,"timeout":model.timeout,
                   "num_predict":512,"minimum_ram_mib":min_ram}
+        # Preserve the fingerprint of existing default settings.
+        if model.deterministic:
+            settings.update(temperature=0,seed=42)
     elif type(model) in (MockModel,ProcessMockModel,DockerMockModel):
         backend="mock"
         label={MockModel:"in-process-mock",ProcessMockModel:"process-mock",DockerMockModel:"docker-mock"}[type(model)]

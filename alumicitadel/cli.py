@@ -15,6 +15,7 @@ from .host import main as host_main
 from .validation import validate_operator
 from .profile import load_profile
 from .container_model import inspect_local_docker
+from .upgrade import UpgradeRefused
 
 def initialize(path, preset=None, *, organization=None):
     path = Path(path)
@@ -81,6 +82,9 @@ def main(argv=None):
     serve.add_argument("--research-url",action="append",default=[])
     serve.add_argument("--budget",type=int)
     serve.add_argument("--profile",type=Path,help="Validated profile for matching workspace organization")
+    upgrade = commands.add_parser("prepare-upgrade",help="Prepare an independent copy of a stopped trusted workspace; never migrate the source")
+    upgrade.add_argument("source",type=Path); upgrade.add_argument("destination",type=Path)
+    upgrade.add_argument("--profile",type=Path,help="Required original profile for a profile-bound database")
     profile_check=commands.add_parser("profile-check",help="Validate a profile against a workspace without starting services")
     profile_check.add_argument("workspace",type=Path);profile_check.add_argument("profile",type=Path)
     serve.add_argument("--model-for",action="append",default=[],metavar="AGENT=MODEL")
@@ -113,6 +117,9 @@ def main(argv=None):
         elif args.command=="nvidia-trial":
             from .nvidia_trial import probe_ultra
             result=probe_ultra(confirmed=args.confirm_trial)
+        elif args.command=="prepare-upgrade":
+            from .upgrade import prepare_upgrade
+            result=prepare_upgrade(args.source,args.destination,profile_path=args.profile)
         elif args.command=="profile-check":
             profile=load_profile(args.profile,load_organization(args.workspace/"organization.json"))
             result={"valid":True,"backend":profile["backend"],"budget":profile["budget"],"services_started":False}
@@ -131,6 +138,8 @@ def main(argv=None):
         print(json.dumps(result,indent=2))
         if args.command in ("validate","evaluate","resilience-check","audit-models","nvidia-trial") and not result["requested_checks_passed"]:
             p.exit(1)
+    except UpgradeRefused as exc:
+        p.exit(1,f"Upgrade refused: {exc}\n")
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         # No database contents, credentials or request bodies in diagnostic output.
         p.exit(1,f"Operation failed: {type(exc).__name__}\n")
