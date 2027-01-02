@@ -44,12 +44,12 @@ jobs:
         run: |
           docker pull ollama/ollama:latest
           docker image inspect --format '{{.Id}}' ollama/ollama:latest
-          docker run -d --name citadel-ollama-smoke -e OLLAMA_NO_CLOUD=1 -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          docker run -d --name citadel-ollama-smoke -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -p 127.0.0.1:11434:11434 ollama/ollama:latest
           for i in {1..30}; do if curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null; then break; fi; sleep 2; done
           curl --fail --silent http://127.0.0.1:11434/api/tags >/dev/null
-          docker exec citadel-ollama-smoke ollama pull smollm2:135m-instruct-q4_K_M
+          docker exec citadel-ollama-smoke ollama pull qwen2.5:3b
           docker exec citadel-ollama-smoke ollama --version
-      - run: python -m tools.live_ollama_smoke --model smollm2:135m-instruct-q4_K_M
+      - run: python -m tools.live_ollama_smoke --model qwen2.5:3b
       - if: always()
         run: docker rm -f citadel-ollama-smoke || true
   n8n:

@@ -1,6 +1,6 @@
 # Local operator guide / Guia do operador
 
-This experimental alpha is local-first. Keep each workspace in a private
+This experimental preview is local-first. Keep each workspace in a private
 directory outside shared folders and Git repositories. Do not use actual
 credentials or sensitive records in test workspaces; SQLite backups are plaintext.
 
@@ -43,6 +43,11 @@ Em português: baixe o wheel e o SHA256SUMS.txt correspondentes de uma fonte
 confiável. O instalador cria uma pasta nova, valida a integridade e inicializa
 um ambiente independente. Não instala serviços externos nem modifica o Python
 do sistema. Inicie o painel separadamente usando o comando acima.
+
+## Upgrade an existing trusted workspace
+
+Use [copy-only preparation](beta3-readiness.md) with the new installed version,
+while the existing host is stopped. Preserve the old installation and profile.
 
 ## Start without external services
 

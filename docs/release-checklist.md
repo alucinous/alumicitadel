@@ -89,6 +89,15 @@ operator and assistive-technology checks remain explicit release gates.
 - Import the inactive n8n sample workflows in a compatible same-namespace instance; verify denial before approval and normal execution afterward. Do not expose the loopback API or reuse human credentials in automated workflows.
 - If Docker is used on Windows, verify the local Linux-container endpoint and installed trusted Python image. Do not treat the restricted fixed mock as a sandbox for arbitrary plugins.
 
+## Beta 3 candidate preparation
+
+- [ ] Review [copy-only operation and compatibility](beta3-readiness.md).
+- [ ] Check the pinned published Beta 2 upgrade matrix and current schema 3 fixture.
+- [ ] Confirm the exact candidate's browser and live-model smoke gates after the
+  preceding post-merge startup and incomplete-answer failures.
+- [ ] Review the [draft release notes](release-notes/beta3-draft.md) and retain
+  exact test/CI results separately from claims of operator readiness.
+
 ## Publication
 
 Choose the preview version, create a matching Git tag and GitHub prerelease only after review, include known gaps and instructions, and attach only verified artifacts if desired. No claim of production security, verified facts, actual external adoption or sponsorship-program eligibility. Preserve real test evidence and avoid artificial engagement.

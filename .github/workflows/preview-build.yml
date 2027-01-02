@@ -7,6 +7,7 @@ on:
       - "pyproject.toml"
       - "tools/install.py"
       - "tools/installed_preview_smoke.py"
+      - "tools/beta2_upgrade_smoke.py"
       - "tools/verify_candidate.py"
       - "tests/test_candidate_verification.py"
       - "alumicitadel/**"
@@ -62,7 +63,7 @@ jobs:
   offline-installer:
     needs: package
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 12
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -82,3 +83,13 @@ jobs:
           VERSION=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
           python tools/verify_candidate.py candidate-artifact --version "$VERSION"
       - run: python tools/installed_preview_smoke.py candidate-artifact
+      - name: Verify upgrade from the actual published Beta 2 package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p historical-beta2
+          gh release download v0.1.0b2 --repo "$GH_REPO" --pattern 'alumicitadel-0.1.0b2-py3-none-any.whl' --dir historical-beta2
+          python tools/beta2_upgrade_smoke.py historical-beta2/*.whl candidate-artifact/dist/*.whl

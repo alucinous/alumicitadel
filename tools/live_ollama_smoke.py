@@ -24,10 +24,15 @@ def main():
                             "task_model_overrides":{"supervisor":{"research":args.model}},
                             "local_resource_policy":{"min_available_ram_mib":256}})
         r=build_host(Path(folder)/"smoke.db",organization=organization,profile=profile)
+        # Fixed test-only sampling settings, preserving exact model labels and
+        # existing profile binding. No automatic retries; incomplete output fails.
+        for alias,adapter in r._router._models.items():
+            if type(adapter) is OllamaModel:
+                adapter.deterministic=True
         lead=r.provisioner.issue_agent("leader")
         worker=r.provisioner.issue_agent("supervisor")
         reviewer=r.provisioner.issue_human("reviewer")
-        task=r.gateway.submit(lead,"supervisor","research","Reply with one short word about a tree.")
+        task=r.gateway.submit(lead,"supervisor","research","Reply with exactly the lowercase word cedar. No other text.")
         try:r.executor.run(worker,task.id)
         except PermissionError:pass
         else:raise AssertionError("Unapproved execution succeeded")
@@ -40,7 +45,7 @@ def main():
             raise AssertionError("Provider did not report positive usage")
         # Same trusted, cloud-disabled local model; synthetic references only.
         lesson=r.learning.propose(worker,task.id,"experience","personal","Tree reference",
-                    "A tree is a plant.","Synthetic lesson",["Test only"])
+                    "Cedar is a tree.","Synthetic lesson",["Test only"])
         evidence=r.evidence_ledger.register(reviewer,task.id)
         evidence=r.evidence_ledger.review(reviewer,evidence["record_id"],evidence["review_head"],"retain_reference","Synthetic fixture",[])
         lesson=r.learning.review(reviewer,lesson["proposal_id"],lesson["proposal_id"],"publish","Synthetic review",
@@ -77,7 +82,7 @@ def main():
         summary=r.performance.summary(reviewer)
         if len(summary["learning_comparisons"])!=1 or summary["routing_review_candidates"]:
             raise AssertionError("Unexpected comparison summary")
-        print(json.dumps({"model":args.model,"completed":True,"reported_tokens":usage[0][4],
+        print(json.dumps({"model":args.model,"deterministic_sampling_requested":True,"completed":True,"reported_tokens":usage[0][4],
                           "reviewed_learning_inference":True,"reviewed_learning_reported_tokens":sum(row[4] for row in second_usage)-usage[0][4],
                           "historical_performance_pair":True,"profile_bound":True,"profile_schema":2,"budget_remaining":r.budget.remaining,"output_characters":len(output)}))
 if __name__=="__main__":main()

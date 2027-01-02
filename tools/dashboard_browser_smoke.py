@@ -31,11 +31,11 @@ def main():
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
     endpoint=f"http://127.0.0.1:{port}"
     sid=None
-    def request(path,body=None,method=None):
+    def request(path,body=None,method=None,timeout=15):
         data=json.dumps(body).encode() if body is not None else None
         req=urllib.request.Request(endpoint+path,data=data,method=method,
                                    headers={"Content-Type":"application/json"})
-        with opener.open(req,timeout=15) as response:
+        with opener.open(req,timeout=timeout) as response:
             value=json.load(response).get("value")
         return value
     def wait(fn, seconds=15):
@@ -49,10 +49,10 @@ def main():
             time.sleep(.1)
         raise RuntimeError("Browser condition not satisfied")
     try:
-        wait(lambda:request("/status"))
+        wait(lambda:request("/status").get("ready") is True)
         session=request("/session",{"capabilities":{"alwaysMatch":{"browserName":"chrome",
             "goog:chromeOptions":{"args":["--headless=new","--disable-dev-shm-usage",
-                                           "--window-size=1440,950","--disable-background-networking"]}}}})
+                                           "--window-size=1440,950","--disable-background-networking"]}}}},timeout=60)
         sid=session["sessionId"]
         prefix="/session/"+sid
         def js(script,*args):

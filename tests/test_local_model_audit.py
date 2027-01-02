@@ -31,6 +31,31 @@ class LocalModelAuditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 OllamaModel("fixture",**opts)
 
+    @patch("alumicitadel.models.urllib.request.build_opener")
+    def test_nonfinal_stop_and_error_are_rejected(self,build):
+        res=build.return_value.open.return_value.__enter__.return_value
+        for payload in ({"done":True,"response":"partial","done_reason":"load"},
+                        {"done":True,"response":"partial","done_reason":"unknown"},
+                        {"done":True,"response":"partial","error":"synthetic"}):
+            res.read.side_effect=[b'{"models":[{"name":"fixture"}]}',json.dumps(payload).encode()]
+            adapter=OllamaModel("fixture")
+            with self.assertRaises(ValueError):adapter.generate("test")
+            self.assertIsNone(adapter.last_metrics)
+
+    @patch("alumicitadel.models.urllib.request.build_opener")
+    def test_opt_in_deterministic_sampling_and_distinct_metadata(self,build):
+        from alumicitadel.execution_metrics import describe_adapter
+        res=build.return_value.open.return_value.__enter__.return_value
+        res.read.side_effect=[b'{"models":[{"name":"fixture"}]}',
+                              b'{"done":true,"done_reason":"stop","response":"ok"}']
+        adapter=OllamaModel("fixture",deterministic=True)
+        adapter.generate("test")
+        payload=json.loads(build.return_value.open.call_args.args[0].data)
+        self.assertEqual(payload["options"],{"num_predict":512,"temperature":0,"seed":42})
+        self.assertNotEqual(describe_adapter(adapter,None)["settings_sha256"],
+                            describe_adapter(OllamaModel("fixture"),None)["settings_sha256"])
+        with self.assertRaises(ValueError):OllamaModel("fixture",deterministic=1)
+
     @patch("alumicitadel.evaluation.OllamaModel")
     def test_two_models_bilingual_comparison_scoped_reports(self,cls):
         adapter=cls.return_value
