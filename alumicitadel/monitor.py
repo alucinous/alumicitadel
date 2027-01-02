@@ -61,6 +61,7 @@ class ResourceMonitor:
             try:storage+=Path(str(self._path)+suffix).stat().st_size
             except FileNotFoundError:pass
         with closing(sqlite3.connect(str(self._path))) as db:
+            db.execute("BEGIN")
             states=dict(db.execute("SELECT json_extract(body,'$.state'),COUNT(*) FROM tasks GROUP BY json_extract(body,'$.state')"))
             mail=db.execute("SELECT COUNT(*) FROM mail").fetchone()[0]
             memories=db.execute("SELECT COUNT(*) FROM memories").fetchone()[0]

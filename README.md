@@ -2,7 +2,7 @@
 
 Local-first, open-source Python framework for organizing and supervising teams of AI agents. Customize a hierarchy for a company, sports club, game studio, research lab or monarchy.
 
-**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev6` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
+**Experimental — not production-ready.** [Download Beta 0.1.0b2](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0b2), or view the preserved [Alpha 0.1.0a1](https://github.com/alucinous/alumicitadel/releases/tag/v0.1.0a1). The source version is `0.1.0b3.dev7` (unreleased development preview). Python 3.11+; no third-party runtime dependencies.
 
 **New experimental features:** [supervised manual and AI planning](docs/planning.md) with immutable dependency graphs, separate approvals and durable step links; and [optional local semantic and hybrid memory retrieval](docs/semantic-memory.md) with scoped records, local-only Ollama, and shared resource accounting. Existing lexical search stays available.
 
@@ -200,6 +200,8 @@ See [runtime operational notes](docs/runtime.md) before deploying and the [relea
 ## Português
 
 Framework de código aberto para organizar e supervisionar equipes de agentes de IA. Suporta hierarquias personalizáveis, autenticação local, aprovação humana, roteamento de modelos, orçamento persistente, mensagens com confirmação e memória individual/compartilhada. Execute `python -m alumicitadel.demo` para experimentar sem APIs externas. O projeto ainda é experimental; não constitui uma barreira de segurança para código não confiável.
+
+Run `python -m alumicitadel resilience-check` for ten bounded offline operational scenarios, including concurrent tasks and recovery. See [operational resilience](docs/resilience.md) for the exact scope and limitations.
 
 See [engineering references and roadmap decisions](docs/engineering-references.md) for upstream projects reviewed.
 

@@ -61,3 +61,9 @@ class ExecutionLeases:
             raise ValueError("Invalid task ID")
         with _claim_file(self.directory / task_id):
             yield
+
+    @contextmanager
+    def model_slot(self):
+        """One cooperative low-memory slot per database, shared by generation and embeddings."""
+        with _claim_file(self.directory / ".model-slot"):
+            yield

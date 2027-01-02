@@ -79,6 +79,7 @@ operator and assistive-technology checks remain explicit release gates.
 
 - Validate packaged setup and diagnostics, preset selection, direct mailbox and independently reviewed linked follow-ups.
 - Review per-agent budget and model configuration, bounded resource samples, backup/restore, and no-overwrite behavior.
+- Run `python -m alumicitadel resilience-check` in the installed preview, check all ten synthetic cases and review [scope and limitations](resilience.md).
 - Recheck the latest commit Actions before a release; previous candidate evidence is historical.
 
 ## Separate operator environment checks

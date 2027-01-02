@@ -1,13 +1,13 @@
 """Trusted per-agent model routing with optional durable token accounting."""
 from threading import Lock, RLock
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from .resources import memory_snapshot
 from .models import ModelResponse
 from .execution_metrics import describe_adapter
 from time import monotonic_ns
 
 class ModelRouter:
-    def __init__(self, models, assignments, budget=8192, *, ledger=None, task_routes=None, min_available_ram_mib=None):
+    def __init__(self, models, assignments, budget=8192, *, ledger=None, task_routes=None, min_available_ram_mib=None, leases=None):
         if type(budget) is not int or budget < 1:
             raise ValueError("Invalid budget")
         self._models = dict(models)
@@ -27,6 +27,7 @@ class ModelRouter:
             raise ValueError("Invalid RAM threshold")
         self._min_available_ram_mib = min_available_ram_mib
         self._generation_slot = Lock()
+        self._leases = leases
 
     def configuration(self):
         return {"assignments":dict(self._assignments),
@@ -59,11 +60,12 @@ class ModelRouter:
         if not self._generation_slot.acquire(blocking=False):
             raise RuntimeError("Local model slot busy; no automatic retry")
         try:
-            snapshot=memory_snapshot()
-            if (snapshot.get("status") != "ok"
-                    or snapshot["available_bytes"] < self._min_available_ram_mib * 1024**2):
-                raise RuntimeError("Available system memory below configured threshold or unavailable")
-            yield
+            with self._leases.model_slot() if self._leases is not None else nullcontext():
+                snapshot=memory_snapshot()
+                if (snapshot.get("status") != "ok"
+                        or snapshot["available_bytes"] < self._min_available_ram_mib * 1024**2):
+                    raise RuntimeError("Available system memory below configured threshold or unavailable")
+                yield
         finally:
             self._generation_slot.release()
 

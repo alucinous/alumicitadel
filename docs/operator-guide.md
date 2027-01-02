@@ -253,7 +253,10 @@ in the recent task list. Confirm the execution is interrupted before selecting
 Linked open reservations become interrupted estimates atomically with the
 failed task; the estimate remains charged. Legacy unlinked open reservations
 remain unchanged and are reported separately. No automatic retry or refund
-occurs.
+occurs. A terminal execution failure also closes any still-open linked
+reservation as an interrupted estimate, without refund. For a disposable
+operational acceptance report run `python -m alumicitadel resilience-check`
+([scope and limitations](resilience.md)).
 
 The dashboard clears task and configuration views when the session expires,
 when a request returns HTTP 403, or when navigating away. Reconnect using a

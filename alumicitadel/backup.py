@@ -25,6 +25,7 @@ def inspect_database(path):
     path = Path(path).resolve(strict=True)
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True, timeout=5)) as db:
         db.execute("PRAGMA trusted_schema=OFF")
+        db.execute("BEGIN")
         _validate(db)
         linked="task_id" in {row[1] for row in db.execute("PRAGMA table_info(model_usage)")}
         return {"integrity": "ok", "bytes": path.stat().st_size,

@@ -48,7 +48,7 @@ lexical search remains fully offline without Ollama.
 - Vectors exist only in process memory during search: no permanent index,
   vector DB, cross-agent cache, automatic memory write or prompt injection.
   Approved records themselves remain durable in SQLite.
-- Same nonblocking model slot as local generation, minimum available RAM
+- Same nonblocking per-database cooperative model slot as local generation, minimum available RAM
   check, 2,048-token requested context, truncation disabled in Ollama,
   unload requested after each call. The daemon may have separate workloads.
 - Reserve UTF-8 input bytes plus 64 per input before contacting Ollama;

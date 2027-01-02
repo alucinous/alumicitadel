@@ -34,6 +34,10 @@ def main():
         assert evaluation["requested_checks_passed"] is True
         assert evaluation["governance"]["passed"]==evaluation["governance"]["total"]==6
         assert evaluation["model_checks"]["status"]=="not requested"
+        resilience=json.loads(subprocess.run([python,"-I","-m","alumicitadel","resilience-check"],
+                              check=True,capture_output=True,text=True,timeout=90,cwd=root).stdout)
+        assert resilience["requested_checks_passed"] is True and resilience["passed"]==resilience["total"]==10
+        assert resilience["model_inference"]=="simulated" and resilience["network_requests"]==0
         profile=root/"runtime-profile.json"
         # Construct the profile using the installed wheel, never the source checkout.
         subprocess.run([python,"-I","-c",
